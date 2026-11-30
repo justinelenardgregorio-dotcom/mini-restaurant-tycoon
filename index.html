@@ -9,6 +9,9 @@
   <meta name="theme-color" content="#05070a">
   <meta name="color-scheme" content="light dark">
   <title>Mini Restaurant Tycoon &amp; DSA Edition</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;700&family=Fredoka:wght@500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1428,6 +1431,12 @@ function updateHUD() {
   if (streak >= 3) { sb.className = "bg-amber-950/95 border border-amber-400 px-2.5 py-1 rounded-xl text-[11px] mono font-bold text-amber-200 shadow animate-pulse"; sb.innerText = `⚡ OVERCLOCKED x${streak} (${Math.min(3, 1 + Math.floor((streak - 1) / 2) * 0.5)}x • +25% Spd)`; }
   else if (streak === 2) { sb.className = "bg-emerald-950/90 border border-emerald-500/60 px-2.5 py-1 rounded-xl text-[11px] mono font-bold text-emerald-300 shadow"; sb.innerText = `🔥 Streak 2 (1 more for ⚡ Overclock!)`; }
   else sb.className = "hidden";
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
 }
 
 window.onload = initGame;
