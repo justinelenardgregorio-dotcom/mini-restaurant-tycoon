@@ -1,0 +1,30 @@
+stylecss:root {
+  --bg: #05070a;
+  --fg: #f1f5f9;
+}
+
+
+
+
+body {
+  font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  user-select: none;
+  overflow: hidden;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+
+
+
+.mono {
+  font-family: 'Fira Code', monospace;
+}
+
+
+
+
+
+

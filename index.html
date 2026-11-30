@@ -1,0 +1,1436 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#05070a">
+  <meta name="color-scheme" content="light dark">
+  <title>Mini Restaurant Tycoon &amp; DSA Edition</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;700&family=Fredoka:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root { --bg: #05070a; --fg: #f8fafc; }
+    * { touch-action: manipulation; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    html, body { overscroll-behavior: none; font-family: 'Fredoka', 'Trebuchet MS', sans-serif; background: var(--bg); color: var(--fg); user-select: none; -webkit-user-select: none; overflow: hidden; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .mono { font-family: 'Fira Code', monospace; }
+    #crosshair { pointer-events: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 8px; height: 8px; background: rgba(255,255,255,0.95); border: 2px solid rgba(0,0,0,0.85); border-radius: 50%; z-index: 30; box-shadow: 0 0 10px rgba(245,158,11,0.9); transition: transform .15s, background-color .15s; }
+    #crosshair.focused { transform: translate(-50%, -50%) scale(1.6); background: #fbbf24; }
+    #joystick-base { position: absolute; bottom: 18px; left: 18px; width: 114px; height: 114px; display: none; background: rgba(15,23,42,0.7); border: 3px solid rgba(251,191,36,0.6); border-radius: 50%; z-index: 40; touch-action: none; }
+    #joystick-thumb { position: absolute; top: 32px; left: 32px; width: 44px; height: 44px; border: 2px solid #fff; background: radial-gradient(circle, #fbbf24 0%, #d97706 100%); border-radius: 50%; box-shadow: 0 4px 12px rgba(0,0,0,0.5); pointer-events: none; }
+    #touch-look-zone, .mobile-actions { display: none; }
+    #touch-look-zone { touch-action: none; }
+    body.is-touch #joystick-base, body.is-touch #touch-look-zone { display: block; }
+    body.is-touch .mobile-actions { display: flex; }
+    body.is-touch #click-hint, body.is-touch .desktop-only { display: none !important; }
+    @media (max-height: 500px) {
+      #joystick-base { width: 92px; height: 92px; bottom: 12px; left: 14px; }
+      #joystick-thumb { width: 38px; height: 38px; top: 24px; left: 24px; }
+      header { padding-top: 0.35rem !important; padding-bottom: 0.35rem !important; }
+    }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(-10px) scale(.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .toast-anim { animation: toastIn .2s ease-out forwards; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #0f172a; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+  </style>
+</head>
+<body class="h-[100dvh] w-screen flex items-center justify-center p-0 sm:p-2 bg-slate-950">
+<div class="relative w-full max-w-7xl bg-slate-900 rounded-none sm:rounded-2xl border border-slate-800 shadow-2xl flex flex-col h-full sm:h-[97vh] max-h-[980px] overflow-hidden">
+  <header class="bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-5 py-2.5 flex items-center justify-between z-30 gap-2">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-lg sm:text-xl shadow-inner">🍔</div>
+      <div>
+        <h1 class="text-xs sm:text-base font-black text-amber-400 tracking-wide flex items-center gap-1.5">
+          <span class="hidden sm:inline">MINI RESTAURANT TYCOON 3D</span><span class="sm:hidden">TYCOON 3D</span>
+          <span class="text-[9px] sm:text-[10px] bg-sky-500/15 text-sky-300 border border-sky-500/30 px-2 py-0.5 rounded-full font-bold">DSA</span>
+        </h1>
+        <span class="text-[11px] text-slate-400 hidden lg:block">3D Mini Restaurant Tycoon &amp; Supply Chain Simulator</span>
+      </div>
+    </div>
+    <div id="hud-stats" class="hidden items-center gap-1 sm:gap-2 mono text-xs">
+      <div class="bg-slate-950/90 px-2 sm:px-3 py-1 rounded-xl border border-slate-800 text-center shadow"><div class="text-slate-400 text-[8px] sm:text-[9px] font-bold">TIME</div><b id="lbl-time" class="text-[11px] sm:text-sm text-rose-400">120s</b></div>
+      <div class="bg-slate-950/90 px-2 sm:px-3 py-1 rounded-xl border border-slate-800 text-center shadow"><div class="text-slate-400 text-[8px] sm:text-[9px] font-bold">REVENUE</div><b id="lbl-earnings" class="text-[11px] sm:text-sm text-emerald-400">$0.00</b></div>
+      <div class="bg-slate-950/90 px-2 sm:px-3 py-1 rounded-xl border border-slate-800 text-center shadow"><div class="text-slate-400 text-[8px] sm:text-[9px] font-bold">SCORE</div><b id="lbl-score" class="text-[11px] sm:text-sm text-amber-400">0</b></div>
+      <div class="bg-slate-950/90 px-2 sm:px-3 py-1 rounded-xl border border-slate-800 text-center shadow hidden sm:block"><div class="text-slate-400 text-[9px] font-bold">FULFILLED</div><b id="lbl-served" class="text-xs sm:text-sm text-sky-400">0</b></div>
+      <div class="bg-slate-950/90 px-2 sm:px-3 py-1 rounded-xl border border-slate-800 text-center shadow hidden md:block"><div class="text-slate-400 text-[9px] font-bold">BEST</div><b id="lbl-hud-highscore" class="text-xs sm:text-sm text-purple-400">0</b></div>
+    </div>
+    <div class="flex items-center gap-1">
+      <button id="btn-inspector" onclick="toggleDSAInspector()" class="hidden px-2 py-1.5 bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/50 rounded-xl text-xs font-bold flex items-center gap-1 transition" title="DSA Inspector (I or F)"><span>🔍</span><span class="hidden sm:inline">DSA</span></button>
+      <button id="btn-pause" onclick="togglePause()" class="hidden px-2 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/50 rounded-xl text-xs font-bold mono transition" title="Pause (P)">⏸</button>
+      <button id="btn-fullscreen" onclick="toggleFullscreen()" class="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700 rounded-xl border border-slate-700 text-xs mono transition" title="Fullscreen">⛶</button>
+      <button id="btn-audio" onclick="toggleAudio()" class="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700 rounded-xl border border-slate-700 text-xs mono transition" title="Toggle Audio">🔊</button>
+      <button id="btn-end-shift" onclick="endGameRound()" class="hidden px-2 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-xl text-xs font-bold transition" title="View Report">Report</button>
+      <button id="btn-quit" onclick="quitToMainMenu()" class="hidden px-2 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 rounded-xl text-xs font-bold transition">Quit</button>
+    </div>
+  </header>
+
+  <section id="screen-main-menu" class="relative flex flex-col flex-1 p-5 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-sky-900/35 via-slate-900 to-slate-950 z-30 overflow-y-auto custom-scroll">
+    <div class="my-auto mx-auto w-full max-w-lg flex flex-col items-center text-center space-y-4 py-2">
+      <div class="flex flex-col items-center space-y-2.5">
+        <div class="relative">
+          <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-br from-amber-400/20 to-sky-500/20 border border-white/10 shadow-2xl flex items-center justify-center text-4xl sm:text-5xl">🍽️</div>
+          <span class="absolute -bottom-2 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-sky-400 text-slate-950 font-black text-[10px] tracking-wider rounded-full shadow-lg whitespace-nowrap">3D ANDROID &amp; DSA</span>
+        </div>
+        <div class="space-y-1 pt-1">
+          <h2 class="text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight">MINI RESTAURANT TYCOON</h2>
+          <p class="text-slate-400 text-xs sm:text-sm max-w-md mx-auto leading-relaxed">Manage O(1) Hash Stock, FIFO kitchen batches, VIP orders, LIFO trays, and Min-Heap alerts in 3D with offline DB history.</p>
+        </div>
+        <div id="menu-highscore-pill" class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-slate-950/80 border border-purple-500/30 text-purple-300 mono text-xs font-bold shadow">🏆 Best: 0 pts</div>
+      </div>
+      <div class="w-full max-w-sm bg-slate-950/75 backdrop-blur-md border border-slate-800/90 rounded-2xl p-4 space-y-3 shadow-2xl">
+        <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5">
+          <span class="text-sm">👤</span>
+          <input id="input-player-name" type="text" maxlength="18" placeholder="Manager Name..." class="w-full bg-transparent text-xs mono text-white outline-none placeholder:text-slate-500" oninput="savePlayerName(this.value)" />
+        </div>
+        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-900 rounded-xl border border-slate-800 text-xs font-bold">
+          <button id="mode-btn-timed" onclick="setGameMode('timed')" class="py-2 px-2 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/50 transition">⏱️ 120s Shift</button>
+          <button id="mode-btn-demo" onclick="setGameMode('demo')" class="py-2 px-2 rounded-lg text-slate-400 hover:text-slate-200 border border-transparent transition">🎓 Defense Demo (∞)</button>
+        </div>
+        <div id="mode-desc" class="text-[11px] mono text-slate-400">Timed 120-second shift with high score &amp; DB logging.</div>
+        <button onclick="startGameRound()" class="w-full py-3.5 px-6 bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 hover:brightness-110 text-slate-950 font-black rounded-xl shadow-lg shadow-amber-500/20 transition active:scale-95 text-base tracking-wide flex items-center justify-center gap-2"><span>▶</span><span>OPEN DINER &amp; START SHIFT</span></button>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="openMenuModal('modal-controls')" class="py-2.5 px-2 bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700/80 rounded-xl text-[11px] font-bold transition active:scale-95 flex items-center justify-center gap-1"><span>🎮</span><span>Controls</span></button>
+          <button onclick="openMenuModal('modal-dsa-overview')" class="py-2.5 px-2 bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-700/80 rounded-xl text-[11px] font-bold transition active:scale-95 flex items-center justify-center gap-1"><span>🧠</span><span>Big-O</span></button>
+          <button onclick="openDBHistoryModal()" class="py-2.5 px-2 bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-slate-700/80 rounded-xl text-[11px] font-bold transition active:scale-95 flex items-center justify-center gap-1"><span>🗄️</span><span>DB Logs</span></button>
+        </div>
+      </div>
+      <div class="text-[11px] mono text-slate-500">Tap <span class="text-slate-300 font-bold">⛶</span> for Fullscreen Landscape • Every 4th customer is a 👑 VIP (2x)!</div>
+    </div>
+  </section>
+
+  <div id="modal-controls" onclick="if(event.target===this) closeMenuModals()" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[88vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3"><h3 class="text-base font-black text-amber-400">🎮 CONTROLS &amp; GUIDE</h3><button onclick="closeMenuModals()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">✕</button></div>
+      <div class="space-y-2 text-xs mono text-slate-300">
+        <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl flex justify-between gap-2"><span class="text-slate-400">Move / Sprint</span><b class="text-white text-right">Joystick + 🏃 / WASD + Shift</b></div>
+        <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl flex justify-between gap-2"><span class="text-slate-400">Look Around</span><b class="text-white text-right">Swipe Right Half / Mouse</b></div>
+        <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl flex justify-between gap-2"><span class="text-slate-400">Pick / Serve / Unload</span><b class="text-amber-300 text-right">⚡ ACTION / SPACE / E</b></div>
+        <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl flex justify-between gap-2"><span class="text-slate-400">Undo Top Tray Item</span><b class="text-rose-300 text-right">🗑️ Button / Q</b></div>
+        <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl flex justify-between gap-2"><span class="text-slate-400">Dispatch Trucks</span><b class="text-sky-300 text-right">Tap Flags / Keys 1-3</b></div>
+        <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl flex justify-between gap-2"><span class="text-slate-400">Stock &amp; DSA Inspector</span><b class="text-emerald-300 text-right">🔍 Button / I</b></div>
+        <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl flex justify-between gap-2"><span class="text-slate-400">👑 VIP &amp; ⚡ Overclock</span><b class="text-purple-300 text-right">VIP = 2x +10s • Streak 3 = +25% Spd</b></div>
+      </div>
+      <button onclick="closeMenuModals()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-xs transition">Got it</button>
+    </div>
+  </div>
+
+  <div id="modal-dsa-overview" onclick="if(event.target===this) closeMenuModals()" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-sky-500/40 rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-2xl max-h-[88vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3"><h3 class="text-base font-black text-sky-300">🧠 DSA ARCHITECTURE &amp; COMPLEXITY</h3><button onclick="closeMenuModals()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">✕</button></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs mono">
+        <div class="bg-slate-950 border border-sky-500/30 p-3 rounded-xl space-y-1"><div class="flex justify-between text-sky-400 font-bold"><span>🗂️ Hash Table</span><span class="text-[10px] bg-sky-500/20 px-1.5 rounded">O(1) avg</span></div><div class="text-slate-400 text-[11px]">11-bucket separate chaining for SKU &amp; item name lookup.</div></div>
+        <div class="bg-slate-950 border border-emerald-500/30 p-3 rounded-xl space-y-1"><div class="flex justify-between text-emerald-400 font-bold"><span>⏳ Linked FIFO Queues</span><span class="text-[10px] bg-emerald-500/20 px-1.5 rounded">O(1)</span></div><div class="text-slate-400 text-[11px]">Head/tail linked nodes for customer line, trucks &amp; food batches.</div></div>
+        <div class="bg-slate-950 border border-amber-500/30 p-3 rounded-xl space-y-1"><div class="flex justify-between text-amber-400 font-bold"><span>📚 LIFO Stacks</span><span class="text-[10px] bg-amber-500/20 px-1.5 rounded">O(1)</span></div><div class="text-slate-400 text-[11px]">Carried food tray (push/pop undo) &amp; truck cargo crates.</div></div>
+        <div class="bg-slate-950 border border-rose-500/30 p-3 rounded-xl space-y-1"><div class="flex justify-between text-rose-400 font-bold"><span>🚨 Min-Heap PQ</span><span class="text-[10px] bg-rose-500/20 px-1.5 rounded">O(log n)</span></div><div class="text-slate-400 text-[11px]">Binary min-heap ranking lowest stock &amp; expiring TTL first.</div></div>
+        <div class="bg-slate-950 border border-purple-500/30 p-3 rounded-xl space-y-1"><div class="flex justify-between text-purple-400 font-bold"><span>🌳 N-ary Tree &amp; BST</span><span class="text-[10px] bg-purple-500/20 px-1.5 rounded">O(h) / O(n)</span></div><div class="text-slate-400 text-[11px]">Category tree hierarchy &amp; balanced BST in-order search.</div></div>
+        <div class="bg-slate-950 border border-cyan-500/30 p-3 rounded-xl space-y-1"><div class="flex justify-between text-cyan-400 font-bold"><span>🗄️ IndexedDB + MergeSort</span><span class="text-[10px] bg-cyan-500/20 px-1.5 rounded">O(n log n)</span></div><div class="text-slate-400 text-[11px]">Persistent offline shift database, Merge Sort &amp; JSON export.</div></div>
+      </div>
+      <button onclick="closeMenuModals()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-xs transition">Close</button>
+    </div>
+  </div>
+
+  <div id="modal-db-history" onclick="if(event.target===this) closeMenuModals()" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-slate-900 border-2 border-emerald-500/40 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2"><span class="text-2xl">🗄️</span><div><h3 class="text-sm sm:text-base font-black text-emerald-300">LOCAL DATABASE: LEADERBOARD &amp; SHIFT LOGS</h3><p class="text-[10px] sm:text-[11px] text-slate-400 mono">IndexedDB (MiniRestaurantTycoonDB) • Persistent Offline Records</p></div></div>
+        <button onclick="closeMenuModals()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">✕</button>
+      </div>
+      <div id="db-history-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-slate-950/50 border-b border-slate-800 mono text-xs"></div>
+      <div class="px-4 py-2 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs mono">
+        <div class="flex items-center gap-1.5">
+          <button id="db-sort-score" onclick="renderDBHistoryList('score')" class="px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-bold">🏆 Top Score</button>
+          <button id="db-sort-recent" onclick="renderDBHistoryList('recent')" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300">🕒 Most Recent</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="exportDBAsJSON()" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-bold">📥 Export JSON</button>
+          <button onclick="clearDBHistory()" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-bold">🗑️ Clear</button>
+        </div>
+      </div>
+      <div id="db-history-list" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2 custom-scroll mono text-xs"></div>
+    </div>
+  </div>
+
+  <section id="screen-gameplay" class="hidden flex-col flex-1 overflow-hidden relative">
+    <div id="game-canvas-container" class="relative w-full flex-1 bg-sky-200 overflow-hidden cursor-crosshair">
+      <div id="crosshair"></div>
+      <div id="toast-container" class="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 pointer-events-none z-40"></div>
+      <div id="action-prompt" class="absolute top-14 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-950 px-4 py-1.5 rounded-full font-black text-xs sm:text-sm shadow-2xl border-2 border-white transition-all opacity-0 pointer-events-none z-30 flex items-center gap-2 whitespace-nowrap"><span id="prompt-icon">🍔</span><span id="prompt-text">Tap ⚡ ACTION</span></div>
+      <div id="click-hint" class="absolute bottom-4 left-1/2 -translate-x-1/2 bg-slate-900/95 border border-amber-500/40 px-4 py-1.5 rounded-full text-xs mono text-amber-300 pointer-events-none z-20 shadow-2xl hidden md:block animate-pulse">🖱️ Click viewport for Mouse Look • [ESC] release • [I] DSA Inspector • [P] Pause</div>
+      <div id="pause-overlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-amber-400/60 rounded-2xl p-6 text-center space-y-4 max-w-sm w-full shadow-2xl">
+          <div class="text-4xl">⏸️</div><h3 class="text-xl font-black text-amber-300">SIMULATION PAUSED</h3>
+          <p class="text-xs mono text-slate-400">Batch expirations and customer timers are frozen for presentation.</p>
+          <div class="flex flex-col gap-2">
+            <button onclick="togglePause(false)" class="py-2.5 bg-amber-400 hover:brightness-110 text-slate-950 font-black rounded-xl text-xs">▶ Resume Simulation</button>
+            <button onclick="togglePause(false); toggleDSAInspector(true);" class="py-2.5 bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/50 font-bold rounded-xl text-xs">🔍 Open DSA Inspector</button>
+          </div>
+        </div>
+      </div>
+      <div class="absolute top-2.5 left-2.5 flex flex-col gap-1 z-20 pointer-events-none max-w-[210px] sm:max-w-[290px]">
+        <div id="location-badge" class="bg-slate-900/90 backdrop-blur border border-slate-700 px-2.5 py-1 rounded-xl text-[10px] sm:text-xs mono font-bold text-amber-300 shadow">📍 Kitchen Picking Bays</div>
+        <div id="priority-alert-badge" class="bg-slate-950/90 backdrop-blur border border-rose-500/60 px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] mono text-rose-200 shadow">🚨 PQ Top Alert: All Stock Healthy</div>
+        <div id="live-dsa-op-badge" class="hidden sm:block bg-slate-950/90 backdrop-blur border border-cyan-500/50 px-2.5 py-1 rounded-xl text-[10px] mono text-cyan-200 shadow truncate">⚡ DSA Ready • Open 🔍 to inspect</div>
+        <div id="streak-badge" class="hidden bg-emerald-950/90 border border-emerald-500/60 px-2.5 py-1 rounded-xl text-[11px] mono font-bold text-emerald-300 shadow">🔥 Streak x2</div>
+      </div>
+      <div class="absolute top-2.5 right-2.5 flex flex-col-reverse sm:flex-row items-end sm:items-start gap-1.5 z-20 pointer-events-none">
+        <canvas id="minimap-canvas" width="88" height="88" class="w-16 h-16 sm:w-[88px] sm:h-[88px] rounded-xl border border-slate-700 bg-slate-950/90 shadow-xl"></canvas>
+        <div id="order-hud-card" class="hidden bg-slate-900/90 backdrop-blur border border-amber-500/60 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl shadow-xl min-w-[148px] sm:min-w-[195px]">
+          <div class="flex items-center justify-between text-[9px] sm:text-[10px] mono text-amber-300 font-bold mb-1 gap-2"><span id="order-hud-title">⏳ FIFO HEAD</span><span id="order-hud-qlen" class="text-sky-300">Q:0</span><span id="order-hud-time">45s</span></div>
+          <div id="order-hud-items" class="text-lg sm:text-xl leading-none mb-1 tracking-widest text-center">🍔 🍟</div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-1"><div id="order-hud-patience" class="h-full bg-emerald-500 transition-all duration-150" style="width:100%"></div></div>
+          <div id="order-hud-next" class="text-[9px] mono text-slate-400 text-center truncate">Next: none</div>
+        </div>
+      </div>
+      <div id="joystick-base"><div id="joystick-thumb"></div></div>
+      <div id="touch-look-zone" class="absolute top-0 right-0 w-1/2 h-full z-20"></div>
+      <div class="mobile-actions absolute bottom-3 right-3 z-30 flex-col items-end gap-2">
+        <div class="flex items-center gap-1.5">
+          <button id="btn-mobile-sprint" onclick="toggleMobileSprint()" class="w-10 h-10 bg-slate-800/90 active:scale-90 text-slate-200 font-bold rounded-full border-2 border-slate-500 shadow-lg flex items-center justify-center text-sm" title="Toggle Sprint">🏃</button>
+          <button onclick="toggleDSAInspector()" class="w-10 h-10 bg-sky-500/90 active:scale-90 text-white font-bold rounded-full border-2 border-white/60 shadow-lg flex items-center justify-center text-sm">🔍</button>
+          <button onclick="undoLastItem()" class="w-10 h-10 bg-rose-500/90 active:scale-90 text-white font-bold rounded-full border-2 border-white/60 shadow-lg flex items-center justify-center text-sm">🗑️</button>
+        </div>
+        <button id="btn-giant-action" onclick="triggerInteract()" class="w-[74px] h-[74px] sm:w-20 sm:h-20 bg-gradient-to-tr from-amber-500 to-orange-500 active:scale-90 text-slate-950 font-black rounded-full shadow-2xl border-4 border-white flex flex-col items-center justify-center transition-all"><span class="text-2xl leading-none">⚡</span><span class="text-[10px] font-black tracking-wider">ACTION</span></button>
+      </div>
+    </div>
+    <div class="p-1.5 sm:p-2.5 bg-slate-900/95 border-t border-slate-800 z-30 flex flex-col gap-1.5 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1.5 overflow-x-auto max-w-full custom-scroll">
+          <span class="mono font-bold text-emerald-400 flex items-center gap-1 shrink-0 text-[11px]">📚 TRAY:</span>
+          <div id="hud-tray-items" class="flex items-center gap-1 min-h-[26px] bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800 shadow-inner"><span class="text-slate-500 italic text-[10px]">Empty</span></div>
+          <button onclick="undoLastItem()" class="desktop-only px-2.5 py-1 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 rounded-lg mono text-[11px] font-bold">↩️ Pop Top (Q)</button>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="mono font-bold text-sky-400 flex items-center gap-1 text-[11px]">🚚 TRUCKS:</span>
+          <div id="import-buttons" class="flex items-center gap-1"></div>
+          <span id="truck-status" class="mono text-[10px] sm:text-[11px] text-amber-300 font-semibold bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">Ready</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 custom-scroll">
+        <span class="mono font-bold text-slate-400 text-[9px] sm:text-[10px] shrink-0">🗂️ STOCK:</span>
+        <div id="hud-stock-bar" class="flex items-center gap-1.5 mono text-[10px] sm:text-[11px]"></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="modal-dsa-inspector" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-slate-900 border-2 border-sky-500/50 rounded-2xl max-w-5xl w-full h-[92vh] max-h-[790px] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-2.5 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2"><span class="text-xl sm:text-2xl">📊</span><div><h3 class="text-xs sm:text-base font-black text-sky-300">SUPPLY CHAIN INVENTORY &amp; LIVE DSA INSPECTOR</h3><p class="text-[10px] sm:text-[11px] text-slate-400 mono">Timer paused • Linked FIFO, LIFO, 11-Bucket Hash, Min-Heap, BST &amp; Merge Sort</p></div></div>
+        <button onclick="toggleDSAInspector(false)" class="px-3 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 rounded-xl text-xs font-bold mono">✖ Resume</button>
+      </div>
+      <div class="px-4 py-2 bg-slate-900 border-b border-slate-800 flex gap-2 items-center">
+        <div class="relative flex-1"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">🔍</span><input id="dsa-search-input" type="text" oninput="renderInspectorContent()" placeholder="Search SKU, Item, Category, or Supplier..." class="w-full pl-9 pr-3 py-1.5 bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-xl text-xs mono text-white outline-none" /></div>
+        <button onclick="document.getElementById('dsa-search-input').value=''; renderInspectorContent();" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs mono text-slate-300 border border-slate-700">Clear</button>
+      </div>
+      <div class="px-4 pt-2 bg-slate-950/60 border-b border-slate-800 flex items-center gap-1.5 overflow-x-auto custom-scroll text-xs mono">
+        <button data-tab="search" onclick="switchInspectorTab('search')" class="dsa-tab px-3 py-2 rounded-t-xl font-bold border-b-2 transition shrink-0">🔍 Hash, Search &amp; Sort</button>
+        <button data-tab="fifo" onclick="switchInspectorTab('fifo')" class="dsa-tab px-3 py-2 rounded-t-xl font-bold border-b-2 transition shrink-0">⏳ Linked FIFO Queues</button>
+        <button data-tab="lifo" onclick="switchInspectorTab('lifo')" class="dsa-tab px-3 py-2 rounded-t-xl font-bold border-b-2 transition shrink-0">📚 LIFO Stacks</button>
+        <button data-tab="pq" onclick="switchInspectorTab('pq')" class="dsa-tab px-3 py-2 rounded-t-xl font-bold border-b-2 transition shrink-0">🚨 Min-Heap PQ</button>
+        <button data-tab="tree" onclick="switchInspectorTab('tree')" class="dsa-tab px-3 py-2 rounded-t-xl font-bold border-b-2 transition shrink-0">🌳 Supply Tree &amp; BST</button>
+        <button data-tab="trace" onclick="switchInspectorTab('trace')" class="dsa-tab px-3 py-2 rounded-t-xl font-bold border-b-2 transition shrink-0">📜 Live Trace &amp; Metrics</button>
+      </div>
+      <div id="dsa-inspector-body" class="flex-1 overflow-y-auto p-3 sm:p-4 custom-scroll text-xs space-y-4"></div>
+    </div>
+  </div>
+
+  <div id="modal-gameover" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border-2 border-amber-500/60 rounded-2xl max-w-lg w-full p-5 sm:p-6 text-center space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="text-4xl sm:text-5xl">📊</div><h3 class="text-xl sm:text-2xl font-black text-white">TYCOON SHIFT &amp; DSA REPORT</h3>
+      <div id="go-new-record" class="hidden inline-block px-3 py-1 bg-amber-400 text-slate-950 font-black text-xs rounded-full animate-bounce">🎉 NEW HIGH SCORE!</div>
+      <div class="grid grid-cols-2 gap-2.5 mono text-xs">
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800"><div class="text-slate-400 text-[10px]">TOTAL SCORE</div><div id="go-score" class="text-lg font-black text-amber-400">0 pts</div></div>
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800"><div class="text-slate-400 text-[10px]">REVENUE</div><div id="go-earnings" class="text-lg font-black text-emerald-400">$0.00</div></div>
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800"><div class="text-slate-400 text-[10px]">ORDERS FULFILLED</div><div id="go-served" class="text-lg font-black text-sky-400">0</div></div>
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800"><div class="text-slate-400 text-[10px]">SPOILED / ERRORS</div><div id="go-mistakes" class="text-lg font-black text-rose-400">0</div></div>
+      </div>
+      <div class="bg-slate-950 border border-sky-500/30 rounded-xl p-3 text-left mono text-[11px] space-y-1.5">
+        <div class="text-sky-300 font-bold text-center">🧠 DATA STRUCTURE OPERATIONS EXECUTED</div>
+        <div id="go-dsa-summary" class="grid grid-cols-2 gap-1.5 text-slate-300"></div>
+      </div>
+      <div id="go-db-saved-pill" class="text-[11px] mono text-emerald-300">🗄️ Shift saved to local IndexedDB!</div>
+      <div class="text-xs mono text-purple-300">🏆 All-Time Best: <b id="go-highscore">0 pts</b></div>
+      <div class="grid grid-cols-3 gap-2 pt-1">
+        <button onclick="quitToMainMenu()" class="py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl border border-slate-700 text-xs sm:text-sm transition">Menu</button>
+        <button onclick="openDBHistoryModal()" class="py-3 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 font-bold rounded-xl border border-emerald-500/40 text-xs sm:text-sm transition">🗄️ DB Logs</button>
+        <button onclick="startGameRound()" class="py-3 bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-slate-950 font-black rounded-xl text-xs sm:text-sm shadow-lg transition">🔄 Again</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const haptic = (p = 15) => { try { navigator.vibrate?.(p); } catch (e) {} };
+const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)').matches;
+const syncDeviceUI = () => document.body.classList.toggle("is-touch", isTouchDevice || window.innerWidth < 768);
+
+function toggleFullscreen() {
+  haptic(15);
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.("landscape").catch(() => {})).catch(() => {});
+  else document.exitFullscreen?.().catch(() => {});
+}
+function openMenuModal(id) { closeMenuModals(); $(id)?.classList.remove("hidden"); }
+function closeMenuModals() {
+  ["modal-controls", "modal-dsa-overview", "modal-db-history"].forEach(id => $(id)?.classList.add("hidden"));
+  if (!gameActive && !$("screen-gameplay")?.classList.contains("hidden")) $("modal-gameover")?.classList.remove("hidden");
+}
+
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r = 0) {
+    if (typeof r === "number") r = { tl: r, tr: r, br: r, bl: r };
+    this.beginPath(); this.moveTo(x + r.tl, y);
+    this.lineTo(x + w - r.tr, y); this.quadraticCurveTo(x + w, y, x + w, y + r.tr);
+    this.lineTo(x + w, y + h - r.br); this.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
+    this.lineTo(x + r.bl, y + h); this.quadraticCurveTo(x, y + h, x, y + h - r.bl);
+    this.lineTo(x, y + r.tl); this.quadraticCurveTo(x, y, x + r.tl, y);
+    return this.closePath(), this;
+  };
+}
+
+const DB_NAME = "MiniRestaurantTycoonDB", DB_VERSION = 1, STORE_SHIFTS = "shifts";
+let dbSortMode = "score";
+
+function openSupplyDB() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error("IndexedDB unavailable"));
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE_SHIFTS)) {
+        const s = db.createObjectStore(STORE_SHIFTS, { keyPath: "id", autoIncrement: true });
+        s.createIndex("score", "score", { unique: false }); s.createIndex("timestamp", "timestamp", { unique: false });
+      }
+    };
+    req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error);
+  });
+}
+async function saveShiftToDB(rec) {
+  try {
+    const db = await openSupplyDB();
+    return await new Promise((res, rej) => {
+      const tx = db.transaction(STORE_SHIFTS, "readwrite");
+      tx.objectStore(STORE_SHIFTS).add(rec);
+      tx.oncomplete = () => res(true); tx.onerror = () => rej(tx.error);
+    });
+  } catch (e) { return false; }
+}
+async function getAllShiftsFromDB() {
+  try {
+    const db = await openSupplyDB();
+    return await new Promise((res, rej) => {
+      const req = db.transaction(STORE_SHIFTS, "readonly").objectStore(STORE_SHIFTS).getAll();
+      req.onsuccess = () => res(req.result || []); req.onerror = () => rej(req.error);
+    });
+  } catch (e) { return []; }
+}
+async function clearDBHistory() {
+  if (!confirm("Clear all saved shifts from local IndexedDB?")) return;
+  try {
+    const db = await openSupplyDB(), tx = db.transaction(STORE_SHIFTS, "readwrite");
+    tx.objectStore(STORE_SHIFTS).clear();
+    tx.oncomplete = () => { renderDBHistoryList(dbSortMode); showToast("🗑️ Local DB cleared.", "info"); };
+  } catch (e) {}
+}
+async function exportDBAsJSON() {
+  const rows = await getAllShiftsFromDB(), url = URL.createObjectURL(new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), totalShifts: rows.length, shifts: rows }, null, 2)], { type: "application/json" }));
+  Object.assign(document.createElement("a"), { href: url, download: "mini_restaurant_tycoon_db_report.json" }).click();
+  URL.revokeObjectURL(url); showToast("📥 Exported DB report JSON!", "success");
+}
+const getPlayerName = () => { const v = $("input-player-name")?.value.trim(); if (v) return v; try { return localStorage.getItem("mini_tycoon_player_name") || "Manager"; } catch (e) { return "Manager"; } };
+const savePlayerName = v => { try { localStorage.setItem("mini_tycoon_player_name", v.trim() || "Manager"); } catch (e) {} };
+
+async function openDBHistoryModal() { $("modal-gameover")?.classList.add("hidden"); openMenuModal("modal-db-history"); await renderDBHistoryList(dbSortMode); }
+async function renderDBHistoryList(sortBy = "score") {
+  dbSortMode = sortBy;
+  $("db-sort-score").className = `px-2.5 py-1 rounded-lg border font-bold ${sortBy === "score" ? "bg-emerald-500/25 border-emerald-400 text-emerald-200" : "bg-slate-800 border-slate-700 text-slate-300"}`;
+  $("db-sort-recent").className = `px-2.5 py-1 rounded-lg border font-bold ${sortBy === "recent" ? "bg-emerald-500/25 border-emerald-400 text-emerald-200" : "bg-slate-800 border-slate-700 text-slate-300"}`;
+  const rows = await getAllShiftsFromDB();
+  const totalRev = rows.reduce((s, r) => s + (r.earnings || 0), 0), bestScore = rows.reduce((m, r) => Math.max(m, r.score || 0), 0);
+  const totalOps = rows.reduce((s, r) => { const d = r.dsaMetrics || {}; return s + (d.hashOps || 0) + (d.fifoOps || 0) + (d.lifoOps || 0) + (d.heapOps || 0) + (d.treeSortOps || 0); }, 0);
+  $("db-history-summary").innerHTML = `<div class="bg-slate-900 border border-slate-800 p-2 rounded-xl text-center"><div class="text-[9px] text-slate-400">SHIFTS</div><b class="text-sm text-sky-300">${rows.length}</b></div><div class="bg-slate-900 border border-slate-800 p-2 rounded-xl text-center"><div class="text-[9px] text-slate-400">DB BEST</div><b class="text-sm text-amber-300">${bestScore} pts</b></div><div class="bg-slate-900 border border-slate-800 p-2 rounded-xl text-center"><div class="text-[9px] text-slate-400">TOTAL REV</div><b class="text-sm text-emerald-300">$${totalRev.toFixed(2)}</b></div><div class="bg-slate-900 border border-slate-800 p-2 rounded-xl text-center"><div class="text-[9px] text-slate-400">DSA OPS</div><b class="text-sm text-purple-300">${totalOps}</b></div>`;
+  const sorted = [...rows].sort((a, b) => sortBy === "score" ? (b.score - a.score) : (b.timestamp - a.timestamp));
+  $("db-history-list").innerHTML = !sorted.length
+    ? `<div class="text-slate-500 italic py-8 text-center border border-dashed border-slate-800 rounded-xl">No shifts saved in IndexedDB yet. Complete a shift or click "Report" in Demo mode!</div>`
+    : sorted.map((r, idx) => {
+        const dtStr = new Date(r.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }), d = r.dsaMetrics || {};
+        return `<div class="bg-slate-950 border ${idx === 0 && sortBy === "score" ? "border-amber-400/70" : "border-slate-800"} rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2"><div class="space-y-0.5"><div class="flex items-center gap-2"><span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-bold">#${idx + 1}</span><b class="text-white">${r.playerName || "Manager"}</b><span class="px-1.5 py-0.5 rounded text-[9px] ${r.gameMode === "demo" ? "bg-sky-950 text-sky-300 border border-sky-500/40" : "bg-amber-950 text-amber-300 border border-amber-500/40"}">${r.gameMode === "demo" ? "DEMO" : "120s"}</span><span class="text-[10px] text-slate-500">${dtStr}</span></div><div class="text-[10px] text-slate-400">Served: <b class="text-sky-300">${r.servedCount}</b> • Err: <b class="text-rose-300">${r.mistakes}</b> • Hash: ${d.hashOps || 0} FIFO: ${d.fifoOps || 0} LIFO: ${d.lifoOps || 0} Heap: ${d.heapOps || 0}</div></div><div class="text-right"><div class="text-sm font-black text-amber-400">${r.score} pts</div><div class="text-[11px] font-bold text-emerald-400">$${(r.earnings || 0).toFixed(2)}</div></div></div>`;
+      }).join("");
+}
+
+const dsaMetrics = { hashOps: 0, fifoOps: 0, lifoOps: 0, heapOps: 0, treeSortOps: 0 }, dsaLogs = [];
+function logDSAOp(ds, op, detail, complexity) {
+  if (ds === "HASH") dsaMetrics.hashOps++; else if (ds === "FIFO") dsaMetrics.fifoOps++; else if (ds === "LIFO") dsaMetrics.lifoOps++;
+  else if (ds === "HEAP") dsaMetrics.heapOps++; else if (ds === "TREE" || ds === "SORT") dsaMetrics.treeSortOps++;
+  const now = new Date(), ts = `${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+  dsaLogs.unshift({ ts, ds, op, detail, complexity }); if (dsaLogs.length > 60) dsaLogs.pop();
+  if ($("live-dsa-op-badge")) $("live-dsa-op-badge").textContent = `⚡ ${ds}.${op} → ${detail} [${complexity}]`;
+}
+function resetDSAMetrics() { Object.keys(dsaMetrics).forEach(k => dsaMetrics[k] = 0); dsaLogs.length = 0; }
+
+class InventoryHashTable {
+  constructor(size = 11) { this.size = size; this.buckets = Array.from({ length: size }, () => []); }
+  hash(key) { let h = 0, s = String(key).toUpperCase(); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % this.size; return h; }
+  explainHash(key) { let h = 0, s = String(key).toUpperCase(), steps = []; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h = (h * 31 + c) % this.size; steps.push(`'${s[i]}'(${c})→${h}`); } return { normalized: s, bucket: h, steps }; }
+  set(key, val) { const b = this.buckets[this.hash(key)], hit = b.find(p => p[0] === key); if (hit) hit[1] = val; else b.push([key, val]); }
+  get(key, track = false) { const idx = this.hash(key), val = this.buckets[idx].find(p => p[0] === key)?.[1]; if (track && val) logDSAOp("HASH", `get("${key}")`, `Bucket[${idx}] hit`, "O(1)"); return val; }
+  getBuckets() { return this.buckets; }
+}
+class FIFOQueue {
+  constructor() { this.head = this.tail = null; this._size = 0; }
+  enqueue(value) { const n = { value, next: null }; if (!this.tail) this.head = this.tail = n; else { this.tail.next = n; this.tail = n; } this._size++; }
+  dequeue() { if (!this.head) return null; const v = this.head.value; this.head = this.head.next; if (!this.head) this.tail = null; this._size--; return v; }
+  peek() { return this.head ? this.head.value : null; }
+  clear() { this.head = this.tail = null; this._size = 0; }
+  size() { return this._size; }
+  isEmpty() { return this._size === 0; }
+  toArray() { const o = []; for (let c = this.head; c; c = c.next) o.push(c.value); return o; }
+}
+class LIFOStack {
+  constructor() { this.items = []; }
+  push(v) { this.items.push(v); }
+  pop() { return this.items.length ? this.items.pop() : null; }
+  peek() { return this.items[this.items.length - 1] || null; }
+  clear() { this.items = []; }
+  size() { return this.items.length; }
+  isEmpty() { return !this.items.length; }
+  toArray() { return [...this.items]; }
+}
+class MinPriorityQueue {
+  constructor() { this.heap = []; this.swaps = 0; }
+  clear() { this.heap = []; this.swaps = 0; }
+  insert(n) { this.heap.push(n); this.bubbleUp(this.heap.length - 1); }
+  bubbleUp(i) { while (i > 0) { const p = (i - 1) >> 1; if (this.heap[p].priority <= this.heap[i].priority) break; [this.heap[p], this.heap[i]] = [this.heap[i], this.heap[p]]; this.swaps++; i = p; } }
+  extractMin() { if (!this.heap.length) return null; const m = this.heap[0], e = this.heap.pop(); if (this.heap.length) { this.heap[0] = e; this.sinkDown(0); } return m; }
+  sinkDown(i) { const n = this.heap.length; while (true) { let l = 2 * i + 1, r = 2 * i + 2, s = i; if (l < n && this.heap[l].priority < this.heap[s].priority) s = l; if (r < n && this.heap[r].priority < this.heap[s].priority) s = r; if (s === i) break; [this.heap[i], this.heap[s]] = [this.heap[s], this.heap[i]]; this.swaps++; i = s; } }
+  peek() { return this.heap[0] || null; }
+  toSortedArray() { const c = new MinPriorityQueue(); c.heap = [...this.heap]; const o = []; while (c.heap.length) o.push(c.extractMin()); return o; }
+}
+class SupplyTreeNode { constructor(label, type = "category", data = null) { this.label = label; this.type = type; this.data = data; this.children = []; } addChild(n) { this.children.push(n); return n; } }
+class InventoryBST {
+  constructor() { this.root = null; this.lastComps = 0; }
+  insert(key, record) { const node = { key, record, left: null, right: null }; if (!this.root) { this.root = node; return; } let cur = this.root; while (true) { if (key < cur.key) { if (!cur.left) { cur.left = node; return; } cur = cur.left; } else { if (!cur.right) { cur.right = node; return; } cur = cur.right; } } }
+  inOrder(n = this.root, out = []) { if (!n) return out; this.inOrder(n.left, out); out.push(n.record); this.inOrder(n.right, out); return out; }
+  searchQuery(q) { const s = q.trim().toLowerCase(), all = this.inOrder(); this.lastComps = 0; return !s ? all : all.filter(r => { this.lastComps++; return r.name.toLowerCase().includes(s) || r.sku.toLowerCase().includes(s) || r.category.toLowerCase().includes(s) || r.supplierCode.toLowerCase().includes(s); }); }
+}
+function mergeSortWithCount(arr, cmp) {
+  let comps = 0;
+  const sort = l => l.length <= 1 ? l : merge(sort(l.slice(0, l.length >> 1)), sort(l.slice(l.length >> 1)));
+  function merge(l, r) { const res = []; let i = 0, j = 0; while (i < l.length && j < r.length) { comps++; res.push(cmp(l[i], r[j]) <= 0 ? l[i++] : r[j++]); } return res.concat(l.slice(i), r.slice(j)); }
+  return { sorted: sort(arr), comps };
+}
+
+class WebAudioSynth {
+  constructor() { this.ctx = null; this.muted = false; }
+  init() { if (!this.ctx) { const A = window.AudioContext || window.webkitAudioContext; if (A) this.ctx = new A(); } if (this.ctx?.state === "suspended") this.ctx.resume(); }
+  playTone(f, type = "sine", d = 0.1, v = 0.15) {
+    if (this.muted) return; this.init(); if (!this.ctx) return;
+    try { const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = this.ctx.currentTime; o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(this.ctx.destination); o.start(); o.stop(t + d); } catch (e) {}
+  }
+  doorChime() { this.playTone(523.25, "sine", .15, .12); setTimeout(() => this.playTone(659.25, "sine", .25, .12), 100); }
+  vipChime() { [659, 880, 1046].forEach((f, i) => setTimeout(() => this.playTone(f, "sine", .18, .14), i * 80)); }
+  footstep() { this.playTone(95, "triangle", .03, .02); }
+  itemAdd() { this.playTone(550, "triangle", .08, .16); }
+  undoPop() { this.playTone(180, "sawtooth", .12, .15); }
+  submitSuccess() { [523, 659, 783, 1046].forEach((f, i) => setTimeout(() => this.playTone(f, "triangle", .14, .16), i * 65)); }
+  mistakeBuzzer() { this.playTone(110, "sawtooth", .3, .22); }
+  truckHorn() { this.playTone(140, "sawtooth", .4, .22); setTimeout(() => this.playTone(175, "sawtooth", .4, .22), 150); }
+  crateLift() { this.playTone(320, "square", .12, .16); setTimeout(() => this.playTone(480, "triangle", .14, .16), 90); }
+  deliveryComplete() { [392, 523.25, 659.25].forEach((f, i) => setTimeout(() => this.playTone(f, "triangle", .15, .18), i * 80)); }
+}
+const audio = new WebAudioSynth();
+function toggleAudio() { audio.muted = !audio.muted; $("btn-audio").textContent = audio.muted ? "🔇" : "🔊"; }
+
+function showToast(msg, variant = "info") {
+  const box = $("toast-container"); if (!box) return;
+  const cls = { success: "bg-emerald-950/95 border-emerald-400 text-emerald-200", error: "bg-rose-950/95 border-rose-500 text-rose-200", warn: "bg-amber-950/95 border-amber-400 text-amber-200", info: "bg-slate-900/95 border-sky-400 text-sky-200" };
+  const el = document.createElement("div");
+  el.className = `toast-anim px-3 py-1 rounded-full border-2 text-[11px] sm:text-xs font-bold shadow-xl backdrop-blur ${cls[variant] || cls.info}`;
+  el.textContent = msg; box.appendChild(el);
+  while (box.children.length > 3) box.removeChild(box.firstChild);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .25s"; setTimeout(() => el.remove(), 250); }, 2400);
+}
+
+const IMPORT_BOX_QTY = 3, TRUCK_LANE_Z = 14.55;
+const FOOD_MENU = [
+  { sku: "SKU-001", name: "Burger", category: "Hot Grill", supplierIdx: 0, supplierCode: "USA", price: 6.50, points: 150, emoji: "🍔", model: "burger", color: 0xd97706 },
+  { sku: "SKU-002", name: "Fries", category: "Hot Grill", supplierIdx: 0, supplierCode: "USA", price: 3.25, points: 80, emoji: "🍟", model: "fries", color: 0xef4444 },
+  { sku: "SKU-003", name: "Soda", category: "Cold & Drinks", supplierIdx: 1, supplierCode: "JPN", price: 2.00, points: 50, emoji: "🥤", model: "soda", color: 0x0284c7 },
+  { sku: "SKU-004", name: "Chicken", category: "Hot Grill", supplierIdx: 1, supplierCode: "JPN", price: 8.00, points: 200, emoji: "🍗", model: "chicken", color: 0xb45309 },
+  { sku: "SKU-005", name: "Sundae", category: "Sweet Treats", supplierIdx: 2, supplierCode: "ITA", price: 4.50, points: 90, emoji: "🍦", model: "sundae", color: 0xec4899 }
+];
+const COUNTRIES = [
+  { num: 1, code: "USA", countryName: "United States", flag: "🇺🇸", label: "Grill Depot", color: "#2563eb", items: ["Burger", "Fries"], icon: "🍔🍟" },
+  { num: 2, code: "JPN", countryName: "Japan", flag: "🇯🇵", label: "Crispy Express", color: "#dc2626", items: ["Chicken", "Soda"], icon: "🍗🥤" },
+  { num: 3, code: "ITA", countryName: "Italy", flag: "🇮🇹", label: "Sweet Treats", color: "#16a34a", items: ["Sundae", "Burger"], icon: "🍦🍔" }
+];
+
+const inventoryHT = new InventoryHashTable(11), skuLookupHT = new InventoryHashTable(11), inventoryBST = new InventoryBST(), restockPQ = new MinPriorityQueue();
+const trayStack = new LIFOStack(), truckCrateStack = new LIFOStack(), truckDispatchQueue = new FIFOQueue(), customerFIFOQueue = new FIFOQueue(), diningCustomers = [];
+let supplyTreeRoot = null, batchSequence = 100, score = 0, earnings = 0, servedCount = 0, mistakes = 0, spoiledCount = 0, streak = 0, highScore = 0, timeLeft = 120, roundId = 0, customersSpawnedCount = 0;
+let gameMode = "timed", mobileSprint = false, gameActive = false, isPaused = false, manualPaused = false, inspectorOpen = false, activeInspectorTab = "search", inspectorSortBy = "name", gameTimer = null;
+const truck = { state: "idle", country: null };
+
+function toggleMobileSprint(force) {
+  haptic(10); mobileSprint = typeof force === "boolean" ? force : !mobileSprint;
+  const b = $("btn-mobile-sprint"); if (!b) return;
+  b.classList.toggle("bg-amber-400", mobileSprint); b.classList.toggle("text-slate-950", mobileSprint); b.classList.toggle("border-white", mobileSprint);
+  b.classList.toggle("bg-slate-800/90", !mobileSprint); b.classList.toggle("text-slate-200", !mobileSprint); b.classList.toggle("border-slate-500", !mobileSprint);
+}
+
+function setGameMode(mode) {
+  gameMode = mode; const timed = mode === "timed";
+  $("mode-btn-timed").className = `py-2 px-2 rounded-lg border transition ${timed ? "bg-amber-500/20 text-amber-300 border-amber-500/50" : "text-slate-400 hover:text-slate-200 border-transparent"}`;
+  $("mode-btn-demo").className = `py-2 px-2 rounded-lg border transition ${!timed ? "bg-sky-500/20 text-sky-300 border-sky-500/50" : "text-slate-400 hover:text-slate-200 border-transparent"}`;
+  $("mode-desc").textContent = timed ? "Timed 120-second shift with high score & DB logging." : "Untimed Defense Demo Mode — take your time explaining DSA to your teacher.";
+}
+
+function buildSupplyDataStructures() {
+  inventoryBST.root = null; supplyTreeRoot = new SupplyTreeNode("Mini Restaurant Tycoon Hub", "root"); const cats = {};
+  FOOD_MENU.forEach(item => {
+    const rec = { ...item, batches: new FIFOQueue() };
+    inventoryHT.set(item.name, rec); skuLookupHT.set(item.sku, rec);
+    if (!cats[item.category]) cats[item.category] = supplyTreeRoot.addChild(new SupplyTreeNode(item.category, "category"));
+    cats[item.category].addChild(new SupplyTreeNode(`${item.emoji} ${item.name} (${item.sku})`, "sku", rec));
+  });
+  const sorted = FOOD_MENU.map(m => m.name).sort();
+  (function ins(lo, hi) { if (lo > hi) return; const m = (lo + hi) >> 1; inventoryBST.insert(sorted[m], inventoryHT.get(sorted[m])); ins(lo, m - 1); ins(m + 1, hi); })(0, sorted.length - 1);
+}
+
+function seedStartingBatches() {
+  batchSequence = 100;
+  FOOD_MENU.forEach((item, i) => {
+    const rec = inventoryHT.get(item.name); rec.batches.clear();
+    rec.batches.enqueue({ batchId: `B${++batchSequence}`, qty: 3, ttl: 52 + i * 4, maxTtl: 65, source: "INIT" });
+    rec.batches.enqueue({ batchId: `B${++batchSequence}`, qty: 3, ttl: 95 + i * 5, maxTtl: 110, source: "RESERVE" });
+  });
+  rebuildRestockPriorityQueue();
+}
+
+const getStockCount = name => inventoryHT.get(name)?.batches.toArray().reduce((s, b) => s + b.qty, 0) || 0;
+
+function consumeFIFOBatch(name) {
+  const rec = inventoryHT.get(name, true); if (!rec || rec.batches.isEmpty()) return null;
+  const front = rec.batches.peek(); front.qty--;
+  const out = { batchId: front.batchId, ttl: front.ttl };
+  if (front.qty <= 0) { rec.batches.dequeue(); logDSAOp("FIFO", "dequeue()", `${name} batch ${out.batchId} depleted`, "O(1)"); }
+  else logDSAOp("FIFO", "peek()", `${name} ${out.batchId} (rem: ${front.qty})`, "O(1)");
+  rebuildRestockPriorityQueue(); return out;
+}
+
+function restoreToBatch(name, popped) {
+  const rec = inventoryHT.get(name, true); if (!rec) return;
+  const match = rec.batches.toArray().find(b => b.batchId === popped.batchId);
+  if (match) match.qty++;
+  else { rec.batches.enqueue({ batchId: popped.batchId || `B${++batchSequence}`, qty: 1, ttl: Math.max(25, Math.ceil(popped.ttl || 45)), maxTtl: 75, source: "RETURN" }); logDSAOp("FIFO", "enqueue()", `Restored ${name} ${popped.batchId}`, "O(1)"); }
+  rebuildRestockPriorityQueue();
+}
+
+function rebuildRestockPriorityQueue() {
+  restockPQ.clear();
+  for (const item of FOOD_MENU) {
+    const front = inventoryHT.get(item.name).batches.peek(), qty = getStockCount(item.name), minTtl = front ? Math.ceil(front.ttl) : 99;
+    restockPQ.insert({ name: item.name, sku: item.sku, emoji: item.emoji, qty, minTtl: front ? minTtl : null, supplierIdx: item.supplierIdx, supplierCode: item.supplierCode, priority: qty * 100 + Math.min(99, minTtl) });
+  }
+  dsaMetrics.heapOps++; updatePriorityAlertHUD();
+}
+
+function tickBatchExpirations(dt) {
+  let changed = false, expired = [];
+  for (const item of FOOD_MENU) {
+    const rec = inventoryHT.get(item.name);
+    for (const b of rec.batches.toArray()) b.ttl -= dt;
+    while (!rec.batches.isEmpty() && rec.batches.peek().ttl <= 0) {
+      const sp = rec.batches.dequeue(); spoiledCount += sp.qty; mistakes++;
+      expired.push(`${item.emoji} ${sp.batchId} (${sp.qty})`); logDSAOp("FIFO", "dequeue(EXPIRED)", `${item.name} ${sp.batchId} spoiled`, "O(1)"); changed = true;
+    }
+  }
+  if (changed) { audio.mistakeBuzzer(); haptic([40, 40, 40]); showToast(`⚠️ FIFO Batch Spoiled: ${expired.join(", ")}!`, "error"); updateStockHUD(); updateHUD(); }
+  rebuildRestockPriorityQueue();
+}
+
+let scene, camera, renderer, fpsTrayMeshGroup, truckGroup, truckCratesGroup, truckBeacon, truckFlagMesh, truckSidePanelLeft, truckSidePanelRight, frontCustomerBubble = null, interactablePrompt = null;
+let truckWheels = [], lastFrameTime = performance.now();
+const countryTextureCache = {}, trafficCars = [], streetPedestrians = [], cloudsGroup = [], steamParticles = [], confettiParticles = [], kitchenStations = [], diningTables = [], solidBoxes = [], solidCircles = [];
+const truckCollider = { active: false, minX: 0, maxX: 0, minZ: 13.1, maxZ: 16.0 };
+const player = { x: 0, y: 1.65, z: -4.5, radius: 0.42, yaw: 0, pitch: 0, speed: 5.3, sprintSpeed: 8.0, bob: 0 }, keys = {};
+let joystickVector = { x: 0, y: 0 }, joystickActive = false;
+const _vPlayer = new THREE.Vector3(), _vReg = new THREE.Vector3(-2, 0, -1), _vRamp = new THREE.Vector3(), _vSide = new THREE.Vector3();
+
+const stdMat = o => new THREE.MeshStandardMaterial(typeof o === "number" ? { color: o } : o);
+const basMat = o => new THREE.MeshBasicMaterial(typeof o === "number" ? { color: o } : o);
+const mk = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rx || ry || rz) m.rotation.set(rx, ry, rz); return m; };
+const clearMovementKeys = () => { for (const k in keys) keys[k] = false; };
+
+function spawnCelebrationBurst(x, y, z, colors = [0xfbbf24, 0x34d399, 0x38bdf8, 0xf472b6]) {
+  for (let i = 0; i < 14; i++) {
+    const m = mk(new THREE.BoxGeometry(0.11, 0.11, 0.11), basMat({ color: colors[i % colors.length], transparent: true, opacity: 1 }), x, y, z);
+    const a = Math.random() * Math.PI * 2, s = 1.6 + Math.random() * 2.6;
+    m.vel = new THREE.Vector3(Math.cos(a) * s, 2.5 + Math.random() * 3, Math.sin(a) * s); m.life = 1; scene.add(m); confettiParticles.push(m);
+  }
+}
+function updateConfetti(dt) {
+  for (let i = confettiParticles.length - 1; i >= 0; i--) {
+    const p = confettiParticles[i]; p.vel.y -= 9.5 * dt; p.position.addScaledVector(p.vel, dt);
+    p.rotation.x += 6 * dt; p.rotation.y += 5 * dt; p.life -= 1.15 * dt; p.material.opacity = Math.max(0, p.life);
+    if (p.life <= 0 || p.position.y < 0) { scene.remove(p); p.geometry.dispose(); p.material.dispose(); confettiParticles.splice(i, 1); }
+  }
+}
+
+window.addEventListener("keydown", e => {
+  if (document.activeElement?.id === "dsa-search-input") { if (e.code === "Escape") { e.preventDefault(); toggleDSAInspector(false); } return; }
+  if (document.activeElement?.id === "input-player-name") return;
+  if (!gameActive && e.code === "Escape") { closeMenuModals(); return; }
+  keys[e.code] = true; if (!gameActive) return;
+  if (e.code === "KeyI" || e.code === "KeyF") { e.preventDefault(); toggleDSAInspector(); return; }
+  if (e.code === "KeyP" && !inspectorOpen) { e.preventDefault(); togglePause(); return; }
+  if (inspectorOpen) { if (e.code === "Escape") { e.preventDefault(); toggleDSAInspector(false); } return; }
+  if (isPaused) return;
+  if (e.code === "Space" || e.code === "KeyE") { e.preventDefault(); triggerInteract(); }
+  if (e.code === "KeyQ") undoLastItem();
+  if (["1", "2", "3"].includes(e.key)) startImportTruck(Number(e.key) - 1);
+});
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+function init3D() {
+  syncDeviceUI();
+  const c = $("game-canvas-container"), w = c.clientWidth || 800, h = c.clientHeight || 500;
+  scene = new THREE.Scene(); scene.background = new THREE.Color(0x60a5fa); scene.fog = new THREE.FogExp2(0x93c5fd, 0.0075);
+  camera = new THREE.PerspectiveCamera(65, w / h, 0.1, 140); camera.position.set(player.x, player.y, player.z);
+  renderer = new THREE.WebGLRenderer({ antialias: !isTouchDevice, powerPreference: "high-performance" });
+  renderer.setSize(w, h); renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouchDevice ? 1.5 : 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  c.appendChild(renderer.domElement);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 0.85));
+  const sun = new THREE.DirectionalLight(0xfff7ed, 1.4); sun.position.set(20, 30, 15); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0004;
+  Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35 });
+  const l1 = new THREE.PointLight(0xffedd5, 1.35, 18); l1.position.set(0, 4.2, 3);
+  const l2 = new THREE.PointLight(0xf0fdf4, 1.35, 14); l2.position.set(0, 4, -4.5);
+  scene.add(sun, l1, l2);
+  buildWorld(); buildKitchenStations(); buildDiningFurniture(); build3DRealisticTruck(); setupFPSTrayModel();
+  setupDesktopControls(c); setupMobileControls(); window.addEventListener("resize", onWindowResize); animate();
+}
+
+function onWindowResize() {
+  syncDeviceUI(); const c = $("game-canvas-container"); if (!c || !renderer || !camera) return;
+  camera.aspect = (c.clientWidth || 800) / (c.clientHeight || 500); camera.updateProjectionMatrix(); renderer.setSize(c.clientWidth || 800, c.clientHeight || 500);
+}
+
+function setupDesktopControls(c) {
+  c.addEventListener("click", () => { if (!isTouchDevice && gameActive && !isPaused && window.innerWidth >= 768 && document.pointerLockElement !== c) c.requestPointerLock?.(); });
+  document.addEventListener("pointerlockchange", () => { if ($("click-hint")) $("click-hint").style.display = document.pointerLockElement === c ? "none" : "block"; });
+  document.addEventListener("mousemove", e => { if (!isTouchDevice && gameActive && !isPaused && document.pointerLockElement === c) { player.yaw -= e.movementX * 0.0022; player.pitch = Math.max(-Math.PI / 2.7, Math.min(Math.PI / 2.7, player.pitch - e.movementY * 0.0022)); } });
+}
+
+function setupMobileControls() {
+  const base = $("joystick-base"), thumb = $("joystick-thumb"), look = $("touch-look-zone");
+  let joyId = null, joyC = { x: 0, y: 0 }, lookId = null, lx = 0, ly = 0;
+  const moveJoy = (cx, cy) => { const maxR = (base.clientWidth || 114) * 0.375; let dx = cx - joyC.x, dy = cy - joyC.y, d = Math.hypot(dx, dy); if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; } thumb.style.transform = `translate(${dx}px, ${dy}px)`; joystickVector = { x: dx / maxR, y: dy / maxR }; };
+  const resetJoy = () => { joystickActive = false; joyId = null; joystickVector = { x: 0, y: 0 }; thumb.style.transform = "translate(0px,0px)"; };
+  base.addEventListener("pointerdown", e => { e.preventDefault(); joystickActive = true; joyId = e.pointerId; base.setPointerCapture(e.pointerId); const r = base.getBoundingClientRect(); joyC = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; moveJoy(e.clientX, e.clientY); });
+  base.addEventListener("pointermove", e => { if (joystickActive && e.pointerId === joyId) moveJoy(e.clientX, e.clientY); });
+  base.addEventListener("pointerup", resetJoy); base.addEventListener("pointercancel", resetJoy);
+  look.addEventListener("pointerdown", e => { e.preventDefault(); lookId = e.pointerId; look.setPointerCapture(e.pointerId); lx = e.clientX; ly = e.clientY; });
+  look.addEventListener("pointermove", e => { if (e.pointerId === lookId && !isPaused) { player.yaw -= (e.clientX - lx) * 0.0055; player.pitch = Math.max(-Math.PI / 2.7, Math.min(Math.PI / 2.7, player.pitch - (e.clientY - ly) * 0.0055)); lx = e.clientX; ly = e.clientY; } });
+  look.addEventListener("pointerup", () => lookId = null); look.addEventListener("pointercancel", () => lookId = null);
+}
+
+const addSolidBox = (minX, maxX, minZ, maxZ) => solidBoxes.push({ minX, maxX, minZ, maxZ });
+const addSolidCircle = (x, z, r) => solidCircles.push({ x, z, r });
+function resolveBoxList(x, z, r, b) {
+  const cx = Math.max(b.minX, Math.min(x, b.maxX)), cz = Math.max(b.minZ, Math.min(z, b.maxZ)), dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
+  if (d2 < r * r) { const d = Math.sqrt(d2); if (d === 0) z = b.maxZ + r; else { const ov = r - d; x += (dx / d) * ov; z += (dz / d) * ov; } }
+  return { x, z };
+}
+function resolvePlayerCollision(x, z, r) {
+  for (const b of solidBoxes) ({ x, z } = resolveBoxList(x, z, r, b));
+  if (truckCollider.active) ({ x, z } = resolveBoxList(x, z, r, truckCollider));
+  for (const c of solidCircles) { const dx = x - c.x, dz = z - c.z, d2 = dx * dx + dz * dz, minD = r + c.r; if (d2 < minD * minD) { const d = Math.sqrt(d2); if (d > 0) { const ov = minD - d; x += (dx / d) * ov; z += (dz / d) * ov; } } }
+  return { x, z };
+}
+
+function generateTileTexture(cA, cB, tiles, rx = 1, ry = 1) {
+  const c = document.createElement("canvas"); c.width = c.height = 256; const ctx = c.getContext("2d"), s = 256 / tiles;
+  for (let y = 0; y < tiles; y++) for (let x = 0; x < tiles; x++) { ctx.fillStyle = (x + y) % 2 === 0 ? cA : cB; ctx.fillRect(x * s, y * s, s, s); ctx.strokeStyle = "rgba(0,0,0,0.06)"; ctx.strokeRect(x * s, y * s, s, s); }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(rx, ry); return tex;
+}
+function generateStripeTexture(c1, c2) {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const ctx = c.getContext("2d");
+  for (let x = 0; x < 128; x += 32) { ctx.fillStyle = (x / 32) % 2 === 0 ? c1 : c2; ctx.fillRect(x, 0, 32, 128); }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(4, 1); return tex;
+}
+function drawCountryFlag(ctx, code, x, y, w, h) {
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  if (code === "USA") {
+    const sh = h / 13; for (let i = 0; i < 13; i++) { ctx.fillStyle = i % 2 === 0 ? "#b91c1c" : "#fff"; ctx.fillRect(x, y + i * sh, w, sh + 0.5); }
+    const cw = w * 0.44, ch = sh * 7; ctx.fillStyle = "#1e3a8a"; ctx.fillRect(x, y, cw, ch); ctx.fillStyle = "#fff";
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) if ((r + c) % 2 === 0) { ctx.beginPath(); ctx.arc(x + ((c + 0.8) / 6.6) * cw, y + ((r + 0.8) / 5.6) * ch, Math.max(1.5, w * 0.014), 0, Math.PI * 2); ctx.fill(); }
+  } else if (code === "JPN") { ctx.fillStyle = "#fff"; ctx.fillRect(x, y, w, h); ctx.fillStyle = "#bc002d"; ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2, h * 0.3, 0, Math.PI * 2); ctx.fill(); }
+  else if (code === "ITA") ["#009246", "#ffffff", "#ce2b37"].forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(x + (w / 3) * i, y, w / 3 + 1, h); });
+  ctx.restore(); ctx.strokeStyle = "rgba(15,23,42,0.55)"; ctx.lineWidth = Math.max(2, w * 0.015); ctx.strokeRect(x, y, w, h);
+}
+function getCountryTextures(country) {
+  if (countryTextureCache[country.code]) return countryTextureCache[country.code];
+  const fC = document.createElement("canvas"); fC.width = 256; fC.height = 160; drawCountryFlag(fC.getContext("2d"), country.code, 0, 0, 256, 160);
+  const sC = document.createElement("canvas"); sC.width = 512; sC.height = 256; const sX = sC.getContext("2d");
+  sX.fillStyle = "#0f172a"; sX.fillRect(0, 0, 512, 256); sX.strokeStyle = "#f8fafc"; sX.lineWidth = 8; sX.strokeRect(6, 6, 500, 244);
+  drawCountryFlag(sX, country.code, 24, 42, 210, 140);
+  sX.fillStyle = "#94a3b8"; sX.font = "bold 18px sans-serif"; sX.textAlign = "center"; sX.fillText("ORIGIN COUNTRY", 129, 214); sX.textAlign = "left";
+  sX.fillStyle = "#fbbf24"; sX.font = "900 44px sans-serif"; sX.fillText(country.code, 256, 84);
+  sX.fillStyle = "#fff"; sX.font = "bold 24px sans-serif"; sX.fillText(country.countryName.toUpperCase(), 256, 120);
+  sX.fillStyle = "#38bdf8"; sX.font = "bold 20px sans-serif"; sX.fillText(country.label.toUpperCase(), 256, 158);
+  sX.fillStyle = "#4ade80"; sX.font = "bold 19px monospace"; sX.fillText(country.items.join(" + ").toUpperCase(), 256, 198);
+  const cC = document.createElement("canvas"); cC.width = cC.height = 256; const cX = cC.getContext("2d");
+  cX.fillStyle = "#b45309"; cX.fillRect(0, 0, 256, 256); cX.strokeStyle = "#78350f"; cX.lineWidth = 14; cX.strokeRect(7, 7, 242, 242);
+  cX.fillStyle = "#0f172a"; cX.fillRect(22, 22, 212, 212); drawCountryFlag(cX, country.code, 34, 34, 108, 72);
+  cX.fillStyle = "#fbbf24"; cX.font = "900 32px sans-serif"; cX.textAlign = "center"; cX.fillText(country.code, 188, 82);
+  cX.font = "46px sans-serif"; cX.fillText(country.icon, 128, 162); cX.fillStyle = "#4ade80"; cX.font = "bold 20px monospace"; cX.fillText(country.items.join("/").toUpperCase(), 128, 208);
+  return (countryTextureCache[country.code] = { flagTex: new THREE.CanvasTexture(fC), sideTex: new THREE.CanvasTexture(sC), crateTex: new THREE.CanvasTexture(cC) });
+}
+function createBaySignTexture(icon, title, sku) {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 110; const ctx = c.getContext("2d");
+  ctx.fillStyle = "rgba(15, 23, 42, 0.92)"; ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.roundRect(4, 4, 248, 102, 16); ctx.fill(); ctx.stroke(); ctx.textAlign = "center";
+  ctx.font = "30px sans-serif"; ctx.fillText(icon, 128, 42);
+  ctx.fillStyle = "#fbbf24"; ctx.font = "bold 20px sans-serif"; ctx.fillText(title, 128, 72);
+  ctx.fillStyle = "#94a3b8"; ctx.font = "bold 15px monospace"; ctx.fillText(sku, 128, 95);
+  return new THREE.CanvasTexture(c);
+}
+
+function buildWorld() {
+  solidBoxes.length = solidCircles.length = 0;
+  const addFloor = (w, h, map, x, y, z) => { const f = mk(new THREE.PlaneGeometry(w, h), stdMat({ map, roughness: 0.45 }), x, y, z, -Math.PI / 2); f.receiveShadow = true; scene.add(f); };
+  addFloor(16, 7.5, generateTileTexture("#7f1d1d", "#fef3c7", 4, 4, 2), 0, 0, -4.75);
+  addFloor(16, 9, generateTileTexture("#b45309", "#92400e", 4, 4, 2.5), 0, 0, 3.5);
+  addFloor(38, 5, generateTileTexture("#cbd5e1", "#e2e8f0", 8, 11, 2), -11, 0.02, 10.5);
+  const qC = document.createElement("canvas"); qC.width = 256; qC.height = 512; const qX = qC.getContext("2d");
+  qX.fillStyle = "rgba(15, 23, 42, 0.85)"; qX.fillRect(0, 0, 256, 512); qX.strokeStyle = "#fbbf24"; qX.lineWidth = 10; qX.strokeRect(8, 8, 240, 496);
+  qX.fillStyle = "#fbbf24"; qX.font = "900 30px monospace"; qX.textAlign = "center"; qX.fillText("FIFO HEAD", 128, 60);
+  qX.fillStyle = "#38bdf8"; qX.font = "bold 24px monospace"; qX.fillText("▲ QUEUE", 128, 256); qX.fillText("TAIL", 128, 460);
+  scene.add(mk(new THREE.PlaneGeometry(1.4, 4.6), basMat({ map: new THREE.CanvasTexture(qC), transparent: true }), -2, 0.015, 2.4, -Math.PI / 2));
+
+  const road = mk(new THREE.PlaneGeometry(80, 14), stdMat({ color: 0x334155, roughness: 0.9 }), 0, -0.05, 20, -Math.PI / 2); road.receiveShadow = true;
+  const farSW = mk(new THREE.PlaneGeometry(80, 4.5), stdMat({ color: 0x94a3b8, roughness: 0.8 }), 0, 0.02, 29.25, -Math.PI / 2); farSW.receiveShadow = true;
+  scene.add(road, farSW, mk(new THREE.BoxGeometry(38, 0.16, 0.25), stdMat({ color: 0x94a3b8, roughness: 0.8 }), -11, 0.08, 13), mk(new THREE.BoxGeometry(5.5, 0.16, 0.25), stdMat({ color: 0x94a3b8, roughness: 0.8 }), 25.25, 0.08, 13));
+  for (let x = -38; x <= 38; x += 5.5) scene.add(mk(new THREE.PlaneGeometry(2.8, 0.28), basMat(0xfacc15), x, 0.01, 20, -Math.PI / 2));
+  for (let z = 14; z <= 26; z += 1.2) scene.add(mk(new THREE.PlaneGeometry(3, 0.6), basMat(0xffffff), 0, 0.01, z, -Math.PI / 2));
+
+  const wallM = stdMat({ color: 0x334155, roughness: 0.6 }), glassM = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.4, roughness: 0.1 });
+  scene.add(
+    mk(new THREE.BoxGeometry(0.4, 4.8, 17), wallM, -7.8, 2.4, 0), mk(new THREE.BoxGeometry(0.4, 4.8, 17), wallM, 7.8, 2.4, 0),
+    mk(new THREE.BoxGeometry(16, 4.8, 0.4), stdMat(0x0f342e), 0, 2.4, -8.6),
+    mk(new THREE.BoxGeometry(10, 1.2, 0.8), stdMat({ color: 0x451a03, roughness: 0.5 }), -2.6, 0.6, -1),
+    mk(new THREE.BoxGeometry(10.3, 0.12, 1.1), stdMat({ color: 0xf8fafc, roughness: 0.2 }), -2.6, 1.26, -1),
+    mk(new THREE.BoxGeometry(0.8, 0.55, 0.6), stdMat(0x090d16), -2, 1.58, -1), mk(new THREE.PlaneGeometry(0.55, 0.3), basMat(0x38bdf8), -2, 1.68, -1.31, 0, Math.PI),
+    mk(new THREE.BoxGeometry(6, 4.8, 0.1), glassM, -4.8, 2.4, 8), mk(new THREE.BoxGeometry(6, 4.8, 0.1), glassM, 4.8, 2.4, 8)
+  );
+  [[-9,-7.5,-9,9],[7.5,8.2,-9,8],[-8,8,-9.5,-8.3],[-42,42,26.8,32],[-28,-26,6,26],[28,30,0,26],[8,28,-1,0.5],[-7.6,2.4,-1.55,-0.45],[-8,-1.6,7.8,8.2],[1.6,8,7.8,8.2]].forEach(b => addSolidBox(...b));
+
+  const rg = new THREE.Group();
+  rg.add(mk(new THREE.PlaneGeometry(16, 17), stdMat({ map: generateTileTexture("#f8fafc", "#f1f5f9", 8, 6, 6), roughness: 0.85 }), 0, 4.79, -0.25, Math.PI / 2));
+  [[-3.5, 3.5], [3.5, 3.5], [-3.5, -4.5], [3.5, -4.5]].forEach(([x, z]) => rg.add(mk(new THREE.PlaneGeometry(1.6, 1.6), basMat(0xffffff), x, 4.78, z, Math.PI / 2)));
+  [[-4.5, 2.5], [4.5, 2.5], [-4.5, 5.6], [4.5, 5.6]].forEach(([x, z]) => rg.add(mk(new THREE.CylinderGeometry(0.015, 0.015, 1.8, 8), stdMat(0x090d16), x, 3.9, z), mk(new THREE.ConeGeometry(0.45, 0.28, 12, 1, true), stdMat({ color: 0xb91c1c, side: THREE.DoubleSide }), x, 3, z), mk(new THREE.SphereGeometry(0.12, 8, 8), basMat(0xfef08a), x, 2.95, z)));
+  rg.add(mk(new THREE.BoxGeometry(11.5, 0.85, 2), stdMat({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 }), 0, 3.9, -7.4), mk(new THREE.CylinderGeometry(0.35, 0.35, 1, 16), stdMat({ color: 0x94a3b8, metalness: 0.85 }), -2.8, 4.4, -7.4), mk(new THREE.CylinderGeometry(0.35, 0.35, 1, 16), stdMat({ color: 0x94a3b8, metalness: 0.85 }), 2.8, 4.4, -7.4), mk(new THREE.BoxGeometry(16.8, 0.45, 17.8), stdMat({ color: 0x475569, roughness: 0.9 }), 0, 5, -0.25), mk(new THREE.BoxGeometry(16.8, 0.6, 0.3), stdMat(0x334155), 0, 5.5, 8.5), mk(new THREE.BoxGeometry(2.4, 1.4, 2.2), stdMat({ color: 0x94a3b8, metalness: 0.7 }), -3.5, 5.9, 0), mk(new THREE.CylinderGeometry(0.7, 0.7, 0.1, 16), stdMat(0x090d16), -3.5, 6.65, 0), mk(new THREE.BoxGeometry(1.8, 1.2, 1.8), stdMat({ color: 0x94a3b8, metalness: 0.7 }), 3.5, 5.8, -2.5));
+  scene.add(rg);
+
+  const mC = document.createElement("canvas"); mC.width = 1024; mC.height = 256; const ctx = mC.getContext("2d");
+  ctx.fillStyle = "#090d16"; ctx.fillRect(0, 0, 1024, 256); ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 6; ctx.strokeRect(6, 6, 1012, 244); ctx.textAlign = "center";
+  [["🍔 SKU-001 BURGER", "$6.50", "Supplier [1] USA • FIFO"], ["🍗 SKU-004 CHICKEN", "$8.00", "Supplier [2] JPN • FIFO"], ["🥤 SKU-003 SODA", "$2.00", "Supplier [2] JPN • FIFO"], ["🍦 SKU-005 SUNDAE", "$4.50", "Supplier [3] ITA • FIFO"]].forEach(([t, p, d], i) => {
+    const x = 128 + i * 256; ctx.fillStyle = "#fbbf24"; ctx.font = "bold 24px sans-serif"; ctx.fillText(t, x, 65); ctx.fillStyle = "#22c55e"; ctx.font = "bold 32px monospace"; ctx.fillText(p, x, 125); ctx.fillStyle = "#94a3b8"; ctx.font = "16px sans-serif"; ctx.fillText(d, x, 185);
+    if (i < 3) { ctx.strokeStyle = "#334155"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 128, 20); ctx.lineTo(x + 128, 236); ctx.stroke(); }
+  });
+  const nC = document.createElement("canvas"); nC.width = 1024; nC.height = 256; const nX = nC.getContext("2d");
+  nX.fillStyle = "#0f172a"; nX.fillRect(0, 0, 1024, 256); nX.strokeStyle = "#38bdf8"; nX.lineWidth = 10; nX.strokeRect(10, 10, 1004, 236); nX.textAlign = "center";
+  nX.fillStyle = "#fbbf24"; nX.font = "900 56px sans-serif"; nX.fillText("★ MINI RESTAURANT TYCOON ★", 512, 115); nX.fillStyle = "#4ade80"; nX.font = "bold 38px sans-serif"; nX.fillText("INVENTORY & SUPPLY CHAIN 3D", 512, 195);
+  scene.add(mk(new THREE.BoxGeometry(6.4, 1.4, 0.15), stdMat({ map: new THREE.CanvasTexture(mC), roughness: 0.2 }), -2.5, 3.2, -1), mk(new THREE.BoxGeometry(11, 0.15, 2.2), stdMat({ map: generateStripeTexture("#0284c7", "#ffffff"), roughness: 0.6 }), 0, 4, 8.9, 0.25), mk(new THREE.BoxGeometry(8.5, 1.6, 0.25), stdMat({ map: new THREE.CanvasTexture(nC), roughness: 0.2 }), 0, 4.9, 8.2));
+
+  const lg = new THREE.Group(), pG = mk(new THREE.PlaneGeometry(20, 13), stdMat({ color: 0x1e293b, roughness: 0.85 }), 18, 0.025, 6.5, -Math.PI / 2); pG.receiveShadow = true; lg.add(pG);
+  [1.8, 4.5, 7.2, 9.9, 12.6].forEach(z => lg.add(mk(new THREE.PlaneGeometry(5.6, 0.14), basMat(0xffffff), 20.2, 0.032, z, -Math.PI / 2)));
+  lg.add(mk(new THREE.PlaneGeometry(0.14, 10.94), basMat(0xffffff), 23, 0.032, 7.2, -Math.PI / 2));
+  [3.15, 5.85, 8.55, 11.25].forEach(cz => lg.add(mk(new THREE.BoxGeometry(0.24, 0.14, 1.9), stdMat({ color: 0xfacc15, roughness: 0.6 }), 22.3, 0.09, cz)));
+  const fM = stdMat({ color: 0x64748b, metalness: 0.6 }); lg.add(mk(new THREE.BoxGeometry(20, 1.2, 0.15), fM, 18, 0.6, 0.1), mk(new THREE.BoxGeometry(0.15, 1.2, 13), fM, 27.9, 0.6, 6.5));
+  const pC = document.createElement("canvas"); pC.width = pC.height = 256; const pX = pC.getContext("2d");
+  pX.fillStyle = "#2563eb"; pX.fillRect(0, 0, 256, 256); pX.strokeStyle = "#fff"; pX.lineWidth = 10; pX.strokeRect(8, 8, 240, 240); pX.fillStyle = "#fff"; pX.textAlign = "center"; pX.font = "900 110px sans-serif"; pX.fillText("P", 128, 120); pX.font = "bold 24px sans-serif"; pX.fillText("LOGISTICS BAY", 128, 175); pX.fillText("GUEST PARKING", 128, 215);
+  lg.add(mk(new THREE.BoxGeometry(1.2, 1.2, 0.08), stdMat({ map: new THREE.CanvasTexture(pC), roughness: 0.3 }), 8.6, 2.4, 11.8), mk(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 8), stdMat(0x475569), 8.6, 1.2, 11.8)); addSolidCircle(8.6, 11.8, 0.3);
+  [[0x3b82f6, 3.15], [0xeab308, 5.85], [0xef4444, 8.55]].forEach(([col, z]) => { const car = createLowPolyCarMesh(col); car.position.set(19.9, 0.02, z); car.rotation.y = Math.PI; lg.add(car); addSolidBox(18, 21.8, z - 0.95, z + 0.95); });
+  scene.add(lg);
+
+  scene.add(mk(new THREE.BoxGeometry(3.6, 0.12, 2.2), stdMat({ color: 0x1e293b, metalness: 0.8 }), -15, 2.6, 10.5), mk(new THREE.BoxGeometry(3.4, 2.3, 0.08), new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.45 }), -15, 1.35, 9.5), mk(new THREE.BoxGeometry(2.6, 0.45, 0.5), stdMat(0x78350f), -15, 0.45, 10.2), mk(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 16), stdMat(0x0284c7), -13, 2.5, 11.5, Math.PI / 2), mk(new THREE.CylinderGeometry(0.04, 0.04, 2.5, 8), stdMat(0x475569), -13, 1.25, 11.5));
+  addSolidBox(-16.8, -13.2, 9.3, 11.2); addSolidCircle(-13, 11.5, 0.3);
+  [-21, -9, 25].forEach(tx => { const t = new THREE.Group(), fm = stdMat({ color: 0x16a34a, roughness: 0.6 }); t.add(mk(new THREE.CylinderGeometry(0.18, 0.22, 2.4, 8), stdMat(0x5c2c16), 0, 1.3, 0), mk(new THREE.ConeGeometry(1.2, 1.4, 8), fm, 0, 2.6, 0), mk(new THREE.ConeGeometry(0.95, 1.2, 8), fm, 0, 3.3, 0), mk(new THREE.ConeGeometry(0.65, 0.9, 8), fm, 0, 4, 0)); t.position.set(tx, 0, 11.2); scene.add(t); addSolidCircle(tx, 11.2, 0.45); });
+
+  [{ title: "7-EXPRESS MART", sub: "24/7 CONVENIENCE", col: 0x15803d, bCol: "#16a34a", x: -24 }, { title: "BEAN & CO. CAFÉ", sub: "FRESH ESPRESSO", col: 0x78350f, bCol: "#92400e", x: -13 }, { title: "LUIGI'S PIZZA", sub: "HOT BRICK-OVEN PIZZA", col: 0xdc2626, bCol: "#b91c1c", x: -2 }, { title: "CITY BAKERY", sub: "WARM BREAD & DONUTS", col: 0xdb2777, bCol: "#be185d", x: 9 }, { title: "METRO WAREHOUSE", sub: "COLD CHAIN LOGISTICS", col: 0x0284c7, bCol: "#0369a1", x: 20 }].forEach(s => {
+    const sc = document.createElement("canvas"); sc.width = 512; sc.height = 128; const x = sc.getContext("2d");
+    x.fillStyle = s.bCol; x.fillRect(0, 0, 512, 128); x.strokeStyle = "#fff"; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116); x.textAlign = "center";
+    x.fillStyle = "#fff"; x.font = "900 38px sans-serif"; x.fillText(s.title, 256, 58); x.font = "bold 20px sans-serif"; x.fillStyle = "#fef08a"; x.fillText(s.sub, 256, 98);
+    scene.add(mk(new THREE.BoxGeometry(9, 6.5, 6), stdMat({ color: s.col, roughness: 0.6 }), s.x, 3.25, 34), mk(new THREE.BoxGeometry(7.8, 2.5, 0.1), stdMat({ color: 0xbae6fd, metalness: 0.2, roughness: 0.1 }), s.x, 1.8, 30.95), mk(new THREE.BoxGeometry(9, 0.12, 1.6), stdMat({ map: generateStripeTexture(s.bCol, "#ffffff") }), s.x, 3.3, 30.2, -0.22), mk(new THREE.BoxGeometry(8.2, 1.2, 0.15), stdMat({ map: new THREE.CanvasTexture(sc), roughness: 0.2 }), s.x, 4.3, 30.9));
+  });
+
+  trafficCars.length = 0;
+  [[0xfacc15, 20, 23.2, Math.PI, -11.5], [0xffffff, -15, 23.2, Math.PI, -10], [0x10b981, -25, 17.8, 0, 12]].forEach(([col, x, z, ry, sp]) => { const c = createLowPolyCarMesh(col); c.position.set(x, 0, z); c.rotation.y = ry; c.speed = sp; scene.add(c); trafficCars.push(c); });
+  streetPedestrians.length = 0;
+  [[-18, 28.5, 1, 0xec4899, 0xffdfba, 0x451a03, 0x1e293b, 1.8, "sidewalk"], [16, 28.5, -1, 0x3b82f6, 0xe0ac69, 0x18181b, 0x334155, 2.2, "sidewalk"], [-7, 11.2, 1, 0xf59e0b, 0xfcd0a1, 0x78350f, 0x1e1b4b, 2.0, "sidewalk"], [-20, 11.2, -1, 0x10b981, 0xc68642, 0x18181b, 0x1e293b, 1.9, "sidewalk"], [-0.75, 11.5, 1, 0x8b5cf6, 0xfcd0a1, 0x18181b, 0x1e293b, 1.75, "crosswalk"], [0.75, 28.2, -1, 0x06b6d4, 0xffdfba, 0x78350f, 0x334155, 1.9, "crosswalk"], [0.10, 20.5, -1, 0xef4444, 0xe0ac69, 0xd97706, 0x1e293b, 1.65, "crosswalk"]].forEach(([x, z, d, sc, sk, hc, pc, sp, mode]) => {
+    const p = createDetailedPedestrianMesh(sc, sk, hc, pc); p.position.set(x, 0, z); p.cfg = mode === "sidewalk" ? { mode, dir: d, speed: sp } : { mode, baseX: x, dirZ: d, speed: sp }; p.walkCycle = Math.random() * 10; scene.add(p); streetPedestrians.push(p);
+  });
+  cloudsGroup.length = 0; const cm = stdMat({ color: 0xffffff, roughness: 0.9, flatShading: true });
+  for (let i = 0; i < 8; i++) { const cg = new THREE.Group(); for (let j = 0; j < 4 + Math.floor(Math.random() * 3); j++) cg.add(mk(new THREE.SphereGeometry(2 + Math.random() * 1.5, 7, 7), cm, (j - 2) * 2.2, (Math.random() - .5) * 1.2, (Math.random() - .5) * 1.5)); cg.position.set(-50 + i * 16, 22 + Math.random() * 6, -15 + Math.random() * 55); cg.speed = 1 + Math.random() * 0.8; scene.add(cg); cloudsGroup.push(cg); }
+}
+
+function createLowPolyCarMesh(col) {
+  const car = new THREE.Group(); car.wheels = [];
+  car.add(mk(new THREE.BoxGeometry(3.6, 0.68, 1.76), stdMat({ color: col, roughness: 0.38 }), 0, 0.66, 0), mk(new THREE.BoxGeometry(2, 0.6, 1.56), stdMat({ color: 0x1e293b, roughness: 0.2 }), -0.2, 1.28, 0));
+  [-0.6, 0.6].forEach(lz => car.add(mk(new THREE.BoxGeometry(0.1, 0.18, 0.28), stdMat({ color: 0xfef08a, emissive: 0xfef08a, emissiveIntensity: 0.8 }), 1.81, 0.66, lz), mk(new THREE.BoxGeometry(0.1, 0.18, 0.28), stdMat({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.6 }), -1.81, 0.66, lz)));
+  const tM = stdMat({ color: 0x0f172a, roughness: 0.9 }), rM = stdMat({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.3 }), sM = stdMat({ color: 0x334155, metalness: 0.5 });
+  [[-1.12, -0.88], [-1.12, 0.88], [1.12, -0.88], [1.12, 0.88]].forEach(([wx, wz]) => {
+    const wg = new THREE.Group(); wg.add(mk(new THREE.CylinderGeometry(0.36, 0.36, 0.24, 18), tM, 0, 0, 0, Math.PI / 2), mk(new THREE.CylinderGeometry(0.21, 0.21, 0.25, 14), rM, 0, 0, 0, Math.PI / 2), mk(new THREE.BoxGeometry(0.34, 0.055, 0.26), sM), mk(new THREE.BoxGeometry(0.055, 0.34, 0.26), sM));
+    wg.position.set(wx, 0.36, wz); car.add(wg); car.wheels.push(wg);
+  });
+  return car;
+}
+
+function updateTraffic(dt) {
+  trafficCars.forEach(c => {
+    let stop = streetPedestrians.some(p => p.cfg.mode === "crosswalk" && p.position.z > 13 && p.position.z < 27 && ((c.speed > 0 && p.position.z < 21.5 && c.position.x < p.position.x - 2.2 && c.position.x > p.position.x - 8) || (c.speed < 0 && p.position.z > 18.5 && c.position.x > p.position.x + 2.2 && c.position.x < p.position.x + 8)));
+    if (!stop) stop = trafficCars.some(o => o !== c && Math.abs(o.position.z - c.position.z) <= 1 && ((c.speed > 0 && o.position.x > c.position.x && o.position.x - c.position.x < 6.2) || (c.speed < 0 && o.position.x < c.position.x && c.position.x - o.position.x < 6.2)));
+    if (!stop) { c.position.x += c.speed * dt; const roll = (Math.abs(c.speed) * dt) / 0.36; c.wheels.forEach(w => w.rotation.z -= roll); }
+    if (c.speed < 0 && c.position.x < -48) c.position.x = 48; else if (c.speed > 0 && c.position.x > 48) c.position.x = -48;
+  });
+}
+
+function createDetailedPedestrianMesh(shirtCol, skinCol, hairCol, pantsCol) {
+  const p = new THREE.Group(), skM = stdMat({ color: skinCol, roughness: 0.45 }), shM = stdMat({ color: shirtCol, roughness: 0.55 }), hrM = stdMat({ color: hairCol, roughness: 0.7 }), ptM = stdMat({ color: pantsCol, roughness: 0.7 }), soM = stdMat({ color: 0x0f172a, roughness: 0.6 });
+  p.add(mk(new THREE.CylinderGeometry(0.22, 0.2, 0.56, 12), shM, 0, 1.02, 0), mk(new THREE.CylinderGeometry(0.08, 0.09, 0.1, 8), skM, 0, 1.33, 0));
+  const head = new THREE.Group(); head.position.set(0, 1.54, 0);
+  head.add(mk(new THREE.SphereGeometry(0.24, 16, 16), skM), mk(new THREE.SphereGeometry(0.255, 14, 14, 0, Math.PI * 2, 0, Math.PI / 1.75), hrM, 0, 0.04, -0.015));
+  const face = new THREE.Group(); face.position.set(0, 0, 0.21);
+  [-0.085, 0.085].forEach(ex => face.add(mk(new THREE.SphereGeometry(0.04, 8, 8), basMat(0xffffff), ex, 0.03, 0.01), mk(new THREE.SphereGeometry(0.018, 6, 6), basMat(0x0f172a), ex, 0.03, 0.035), mk(new THREE.BoxGeometry(0.055, 0.014, 0.015), hrM, ex, 0.08, 0.02)));
+  face.add(mk(new THREE.SphereGeometry(0.025, 8, 8), skM, 0, -0.015, 0.035), mk(new THREE.TorusGeometry(0.038, 0.013, 6, 12, Math.PI), basMat(0x991b1b), 0, -0.08, 0.025, 0, 0, Math.PI));
+  head.add(face); p.head = head; p.add(head);
+  const mkArm = x => { const g = new THREE.Group(); g.position.set(x, 1.24, 0); g.add(mk(new THREE.CylinderGeometry(0.055, 0.048, 0.36, 8), shM, 0, -0.18, 0), mk(new THREE.SphereGeometry(0.058, 10, 10), skM, 0, -0.39, 0)); return g; };
+  const mkLeg = x => { const g = new THREE.Group(); g.position.set(x, 0.74, 0); g.add(mk(new THREE.BoxGeometry(0.13, 0.62, 0.13), ptM, 0, -0.31, 0), mk(new THREE.BoxGeometry(0.14, 0.1, 0.21), soM, 0, -0.67, 0.03)); return g; };
+  p.lArm = mkArm(-0.27); p.rArm = mkArm(0.27); p.lLeg = mkLeg(-0.1); p.rLeg = mkLeg(0.1);
+  p.add(p.lArm, p.rArm, p.lLeg, p.rLeg); return p;
+}
+
+function updatePedestrians(dt) {
+  streetPedestrians.forEach(p => {
+    if (p.cfg.mode === "sidewalk") {
+      p.position.x += p.cfg.dir * p.cfg.speed * dt; p.rotation.y = p.cfg.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      p.walkCycle += 10 * dt; const sw = Math.sin(p.walkCycle);
+      p.lLeg.rotation.x = sw * 0.6; p.rLeg.rotation.x = -sw * 0.6; p.lArm.rotation.x = -sw * 0.52; p.rArm.rotation.x = sw * 0.52;
+      const maxX = p.position.z < 20 ? 6 : 26; if (p.position.x > maxX) p.cfg.dir = -1; if (p.position.x < -25) p.cfg.dir = 1; return;
+    }
+    const z = p.position.z, dirZ = p.cfg.dirZ, blocks = truck.state !== "idle" && truckGroup.position.x > -7.5 && truckGroup.position.x < 6.5;
+    let tx = truck.state === "parked" && blocks && z < 17.5 ? 3.2 : p.cfg.baseX, wait = false;
+    if (dirZ > 0 && z >= 12.1 && z <= 13) wait = trafficCars.some(c => Math.abs(c.position.z - 17.8) < 2 && Math.abs(c.position.x - tx) < 6.5) || ((truck.state === "arriving" || truck.state === "leaving") && blocks);
+    else if (dirZ < 0 && z <= 27.7 && z >= 26.8) wait = trafficCars.some(c => Math.abs(c.position.z - 23.2) < 2 && Math.abs(c.position.x - tx) < 6.5);
+    else if (dirZ < 0 && z >= 16 && z <= 17.6 && (truck.state === "arriving" || truck.state === "leaving") && blocks) wait = true;
+    if (wait) { [p.lLeg, p.rLeg, p.lArm, p.rArm].forEach(l => l.rotation.x *= 0.8); p.rotation.y = dirZ > 0 ? 0 : Math.PI; }
+    else {
+      const dx = tx - p.position.x, sx = Math.sign(dx) * Math.min(Math.abs(dx), 2.4 * dt), sz = dirZ * p.cfg.speed * dt;
+      p.position.x += sx; p.position.z += sz; p.rotation.y = Math.atan2(sx, sz);
+      p.walkCycle += 10 * dt; const sw = Math.sin(p.walkCycle);
+      p.lLeg.rotation.x = sw * 0.6; p.rLeg.rotation.x = -sw * 0.6; p.lArm.rotation.x = -sw * 0.52; p.rArm.rotation.x = sw * 0.52;
+      if (dirZ > 0 && p.position.z >= 28.4) p.cfg.dirZ = -1; else if (dirZ < 0 && p.position.z <= 11.4) p.cfg.dirZ = 1;
+    }
+  });
+}
+
+function buildKitchenStations() {
+  kitchenStations.length = 0;
+  [{ type: "Burger", sku: "SKU-001", icon: "🍔", pos: [-5.2, 0, -7.6], color: 0xd97706, emitsSteam: true },
+   { type: "Fries", sku: "SKU-002", icon: "🍟", pos: [-2.6, 0, -7.6], color: 0xef4444, emitsSteam: true },
+   { type: "Soda", sku: "SKU-003", icon: "🥤", pos: [0, 0, -7.6], color: 0x0284c7, emitsSteam: false },
+   { type: "Chicken", sku: "SKU-004", icon: "🍗", pos: [2.6, 0, -7.6], color: 0xb45309, emitsSteam: true },
+   { type: "Sundae", sku: "SKU-005", icon: "🍦", pos: [5.2, 0, -7.6], color: 0xec4899, emitsSteam: false },
+   { type: "Trash", sku: "LIFO POP", icon: "🗑️", pos: [-7.0, 0, -3.5], color: 0x475569, emitsSteam: false }].forEach(d => {
+    const g = new THREE.Group(), padMat = basMat({ color: d.color, side: THREE.DoubleSide });
+    g.add(mk(new THREE.BoxGeometry(1.6, 1.1, 1.2), stdMat({ color: d.color, roughness: 0.4 }), 0, 0.55, 0), mk(new THREE.RingGeometry(0.45, 0.85, 24), padMat, 0, 0.02, 0.85, -Math.PI / 2));
+    const lbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: createBaySignTexture(d.icon, d.type === "Trash" ? "Return Bin" : d.type, d.sku), transparent: true }));
+    lbl.scale.set(1.5, 0.65, 1); lbl.position.set(0, 2.25, 0); g.add(lbl);
+    let displayMesh = null;
+    if (d.type !== "Trash") { displayMesh = create3DFoodMesh(d.type.toLowerCase()); displayMesh.position.set(0, 1.32, 0); displayMesh.scale.set(1.3, 1.3, 1.3); g.add(displayMesh); addSolidBox(d.pos[0] - 0.8, d.pos[0] + 0.8, -8.3, -6.9); }
+    else { g.add(mk(new THREE.CylinderGeometry(0.38, 0.3, 0.8, 16), stdMat(0x1e293b), 0, 0.9, 0)); addSolidCircle(d.pos[0], d.pos[2], 0.45); }
+    g.position.set(...d.pos); scene.add(g); kitchenStations.push({ ...d, pos: new THREE.Vector3(...d.pos), padMat, displayMesh });
+  });
+}
+
+function updateKitchenVisuals(dt, timeSec) {
+  kitchenStations.forEach((s, idx) => {
+    if (s.displayMesh) { s.displayMesh.rotation.y += 1.1 * dt; s.displayMesh.position.y = 1.32 + Math.sin(timeSec * 3 + idx) * 0.05; }
+    if (s.type !== "Trash") {
+      const n = getStockCount(s.type); s.padMat.color.setHex(n === 0 ? 0xef4444 : n <= 2 ? 0xf59e0b : 0x22c55e);
+      if (s.emitsSteam && n > 0 && Math.random() < 0.14) { const p = mk(new THREE.SphereGeometry(0.11, 6, 6), basMat({ color: 0xf8fafc, transparent: true, opacity: 0.45 }), s.pos.x + (Math.random() - .5) * 0.4, 1.45, s.pos.z + (Math.random() - .5) * 0.3); p.life = 1; scene.add(p); steamParticles.push(p); }
+    }
+  });
+  for (let i = steamParticles.length - 1; i >= 0; i--) {
+    const p = steamParticles[i]; p.position.y += 1.1 * dt; p.scale.addScalar(0.6 * dt); p.life -= 0.9 * dt; p.material.opacity = Math.max(0, p.life * 0.45);
+    if (p.life <= 0) { scene.remove(p); p.geometry.dispose(); p.material.dispose(); steamParticles.splice(i, 1); }
+  }
+}
+
+function buildDiningFurniture() {
+  diningTables.length = 0;
+  [[1, -4.6, 2.5, 1], [2, 4.6, 2.5, -1], [3, -4.6, 5.6, 1], [4, 4.6, 5.6, -1]].forEach(([id, x, z, side]) => {
+    const g = new THREE.Group(), cM = stdMat(0xb91c1c);
+    g.add(mk(new THREE.CylinderGeometry(1.2, 1.2, 0.1, 24), stdMat({ color: 0x7c2d12, roughness: 0.3 }), 0, 1, 0), mk(new THREE.CylinderGeometry(0.12, 0.12, 0.95, 16), stdMat(0x334155), 0, 0.5, 0), mk(new THREE.CylinderGeometry(0.06, 0.07, 0.28, 10), stdMat(0xdc2626), 0.15, 1.15, 0.15), mk(new THREE.CylinderGeometry(0.06, 0.07, 0.28, 10), stdMat(0xeab308), -0.15, 1.15, 0.15));
+    [-1.35, 1.35].forEach(cx => g.add(mk(new THREE.BoxGeometry(0.65, 0.08, 0.65), cM, cx, 0.55, 0), mk(new THREE.BoxGeometry(0.08, 0.7, 0.65), cM, cx > 0 ? cx + 0.3 : cx - 0.3, 0.9, 0)));
+    g.position.set(x, 0, z); scene.add(g); addSolidCircle(x, z, 1.35);
+    diningTables.push({ id, pos: new THREE.Vector3(x, 0, z), chairPos: new THREE.Vector3(x + side * 1.35, 0, z), facingAngle: side > 0 ? -Math.PI / 2 : Math.PI / 2, occupied: false, trayOnTableMesh: null });
+  });
+}
+
+class StylizedCustomer3D {
+  constructor(orderItems, isVIP = false) {
+    this.orderId = `${isVIP ? "VIP" : "ORD"}-${Math.floor(1000 + Math.random() * 9000)}`; this.isVIP = isVIP;
+    this.orderItems = orderItems; this.state = "IN_QUEUE"; this.patience = this.maxPatience = (isVIP ? 36 : 42) + orderItems.length * 14;
+    this.targetPos = new THREE.Vector3(); this.assignedTable = null; this.eatingTimer = this.walkCycle = this.chewCycle = 0;
+    this.group = new THREE.Group(); this.buildCharacter(); this.group.position.set(0, 0, 8.5); scene.add(this.group);
+  }
+  buildCharacter() {
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    const shirt = this.isVIP ? 0x7c3aed : pick([0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xec4899]), skin = pick([0xffdfba, 0xfcd0a1, 0xe0ac69, 0xc68642]), hair = pick([0x18181b, 0x451a03, 0x78350f, 0xd97706]), pants = pick([0x1e293b, 0x334155, 0x1e1b4b]);
+    const skM = stdMat({ color: skin, roughness: 0.4 }), hrM = stdMat({ color: hair, roughness: 0.7 }), shM = stdMat(shirt), ptM = stdMat(pants), soM = stdMat({ color: 0x0f172a, roughness: 0.6 });
+    this.torsoGroup = new THREE.Group(); this.torsoGroup.position.y = 0.9;
+    this.torsoGroup.add(mk(new THREE.CylinderGeometry(0.32, 0.28, 0.72, 16), stdMat({ color: shirt, roughness: 0.5 }), 0, 0.36, 0), mk(new THREE.CylinderGeometry(0.1, 0.11, 0.12, 10), skM, 0, 0.74, 0));
+    this.headGroup = new THREE.Group(); this.headGroup.position.y = 0.98;
+    this.headGroup.add(mk(new THREE.SphereGeometry(0.34, 18, 18), skM), mk(new THREE.SphereGeometry(0.36, 16, 16, 0, Math.PI * 2, 0, Math.PI / 1.7), hrM, 0, 0.06, -0.02));
+    if (this.isVIP) {
+      const gM = stdMat({ color: 0xfacc15, metalness: 0.75, roughness: 0.2, emissive: 0xf59e0b, emissiveIntensity: 0.2 });
+      this.headGroup.add(mk(new THREE.CylinderGeometry(0.24, 0.22, 0.14, 8), gM, 0, 0.42, 0), mk(new THREE.ConeGeometry(0.08, 0.16, 4), gM, -0.15, 0.54, 0), mk(new THREE.ConeGeometry(0.08, 0.2, 4), gM, 0, 0.56, 0.12), mk(new THREE.ConeGeometry(0.08, 0.16, 4), gM, 0.15, 0.54, 0));
+    }
+    const face = new THREE.Group(); face.position.set(0, 0, 0.28);
+    [-0.12, 0.12].forEach(ex => face.add(mk(new THREE.SphereGeometry(0.06, 8, 8), basMat(0xffffff), ex, 0.03, 0.02), mk(new THREE.SphereGeometry(0.025, 6, 6), basMat(0x090d16), ex, 0.03, 0.05), mk(new THREE.BoxGeometry(0.08, 0.02, 0.02), hrM, ex, 0.1, 0.03), mk(new THREE.SphereGeometry(0.04, 6, 6), basMat({ color: 0xfda4af, transparent: true, opacity: 0.55 }), ex * 1.3, -0.06, 0.015)));
+    this.mouthMesh = mk(new THREE.TorusGeometry(0.05, 0.018, 8, 16, Math.PI), basMat(0x991b1b), 0, -0.12, 0.04, 0, 0, Math.PI);
+    face.add(mk(new THREE.SphereGeometry(0.035, 8, 8), skM, 0, -0.03, 0.065), this.mouthMesh); this.headGroup.add(face); this.torsoGroup.add(this.headGroup);
+    const mkArm = x => { const g = new THREE.Group(); g.position.set(x, 0.65, 0); g.add(mk(new THREE.CylinderGeometry(0.07, 0.06, 0.45, 8), shM, 0, -0.22, 0), mk(new THREE.SphereGeometry(0.072, 10, 10), skM, 0, -0.47, 0)); return g; };
+    const mkLeg = x => { const g = new THREE.Group(); g.position.set(x, 0.9, 0); g.add(mk(new THREE.BoxGeometry(0.18, 0.78, 0.18), ptM, 0, -0.39, 0), mk(new THREE.BoxGeometry(0.19, 0.12, 0.28), soM, 0, -0.84, 0.04)); return g; };
+    this.leftArmGroup = mkArm(-0.35); this.rightArmGroup = mkArm(0.35);
+    this.carriedTray = new THREE.Group(); this.carriedTray.add(mk(new THREE.BoxGeometry(0.65, 0.035, 0.45), stdMat(0x94a3b8))); this.carriedTray.position.set(0, 0.35, 0.45); this.carriedTray.visible = false;
+    this.torsoGroup.add(this.leftArmGroup, this.rightArmGroup, this.carriedTray);
+    this.leftLegGroup = mkLeg(-0.16); this.rightLegGroup = mkLeg(0.16); this.group.add(this.torsoGroup, this.leftLegGroup, this.rightLegGroup);
+  }
+  populateCarriedTray() {
+    while (this.carriedTray.children.length > 1) this.carriedTray.remove(this.carriedTray.children[1]);
+    this.orderItems.forEach((it, i) => { const f = create3DFoodMesh(it.model); f.position.set((i - (this.orderItems.length - 1) / 2) * 0.22, 0.08, 0); f.scale.set(0.45, 0.45, 0.45); this.carriedTray.add(f); });
+  }
+  setHappyMood(ok = true) { this.mouthMesh.rotation.z = ok ? Math.PI : 0; }
+  update(dt) {
+    const cur = this.group.position;
+    if (this.state === "EATING") { this.eatingTimer -= dt; this.chewCycle += 8 * dt; this.headGroup.position.y = 0.98 + Math.abs(Math.sin(this.chewCycle)) * 0.04; if (this.eatingTimer <= 0) this.finishDiningAndLeave(); return; }
+    const dx = this.targetPos.x - cur.x, dz = this.targetPos.z - cur.z, dist = Math.hypot(dx, dz);
+    if (dist > 0.08) {
+      const sp = 3.8 * dt; cur.x += (dx / dist) * Math.min(sp, dist); cur.z += (dz / dist) * Math.min(sp, dist);
+      this.group.rotation.y = Math.atan2(dx, dz); this.walkCycle += 14 * dt;
+      this.leftLegGroup.rotation.x = Math.sin(this.walkCycle) * 0.65; this.rightLegGroup.rotation.x = -Math.sin(this.walkCycle) * 0.65;
+      this.leftArmGroup.rotation.x = this.carriedTray.visible ? -0.7 : -Math.sin(this.walkCycle) * 0.5; this.rightArmGroup.rotation.x = this.carriedTray.visible ? -0.7 : Math.sin(this.walkCycle) * 0.5;
+    } else {
+      this.leftLegGroup.rotation.x = this.rightLegGroup.rotation.x = this.leftArmGroup.rotation.x = this.rightArmGroup.rotation.x = 0;
+      if (this.state === "IN_QUEUE") this.group.rotation.y = -Math.PI; else if (this.state === "WALKING_TO_TABLE") this.sitDownAtTable(); else if (this.state === "LEAVING") this.destroy();
+    }
+  }
+  sitDownAtTable() {
+    this.state = "EATING"; this.eatingTimer = 11; this.carriedTray.visible = false; this.group.position.copy(this.assignedTable.chairPos); this.group.position.y = 0.05;
+    this.group.rotation.y = this.assignedTable.facingAngle; this.setHappyMood(true);
+    this.leftLegGroup.position.y = this.rightLegGroup.position.y = this.torsoGroup.position.y = 0.65; this.leftLegGroup.rotation.x = this.rightLegGroup.rotation.x = -Math.PI / 2;
+    const tt = new THREE.Group(); tt.add(mk(new THREE.BoxGeometry(0.7, 0.04, 0.5), stdMat(0x94a3b8)));
+    this.orderItems.forEach((it, i) => { const f = create3DFoodMesh(it.model); f.position.set((i % 2 - 0.5) * 0.24, 0.08, Math.floor(i / 2) * 0.16); f.scale.set(0.65, 0.65, 0.65); tt.add(f); });
+    tt.position.set(this.assignedTable.pos.x + (this.assignedTable.chairPos.x > this.assignedTable.pos.x ? 0.4 : -0.4), 1.05, this.assignedTable.pos.z);
+    scene.add(tt); this.assignedTable.trayOnTableMesh = tt;
+  }
+  finishDiningAndLeave() {
+    this.state = "LEAVING";
+    if (this.assignedTable) { if (this.assignedTable.trayOnTableMesh) { scene.remove(this.assignedTable.trayOnTableMesh); this.assignedTable.trayOnTableMesh = null; } this.assignedTable.occupied = false; this.assignedTable = null; }
+    this.group.position.y = 0; this.torsoGroup.position.y = this.leftLegGroup.position.y = this.rightLegGroup.position.y = 0.9;
+    this.leftLegGroup.rotation.x = this.rightLegGroup.rotation.x = 0; this.targetPos.set(0, 0, 16);
+  }
+  destroy() {
+    if (this.assignedTable) { if (this.assignedTable.trayOnTableMesh) { scene.remove(this.assignedTable.trayOnTableMesh); this.assignedTable.trayOnTableMesh = null; } this.assignedTable.occupied = false; this.assignedTable = null; }
+    scene.remove(this.group); const i = diningCustomers.indexOf(this); if (i !== -1) diningCustomers.splice(i, 1);
+  }
+}
+
+function setupSpeechBubble() {
+  const c = document.createElement("canvas"); c.width = 280; c.height = 140; const ctx = c.getContext("2d"), tex = new THREE.CanvasTexture(c);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true })); sprite.scale.set(2.4, 1.2, 1); sprite.visible = false; scene.add(sprite);
+  frontCustomerBubble = {
+    sprite,
+    update(cust) {
+      if (!cust || cust.state !== "IN_QUEUE" || cust !== customerFIFOQueue.peek()) { sprite.visible = false; return; }
+      sprite.visible = true; sprite.position.set(cust.group.position.x, cust.isVIP ? 2.9 : 2.7, cust.group.position.z); ctx.clearRect(0, 0, 280, 140);
+      ctx.fillStyle = cust.isVIP ? "rgba(46,16,101,0.96)" : "rgba(15,23,42,0.95)"; ctx.strokeStyle = cust.isVIP ? "#facc15" : "#f59e0b"; ctx.lineWidth = cust.isVIP ? 6 : 4;
+      ctx.beginPath(); ctx.roundRect(10, 10, 260, 120, 20); ctx.fill(); ctx.stroke();
+      ctx.font = "34px sans-serif"; ctx.textAlign = "center"; ctx.fillText(cust.orderItems.map(i => i.emoji).join(" "), 140, 58);
+      const pr = Math.max(0, cust.patience / cust.maxPatience); ctx.fillStyle = "#334155"; ctx.fillRect(30, 80, 220, 18);
+      ctx.fillStyle = pr > 0.45 ? "#22c55e" : pr > 0.2 ? "#f59e0b" : "#ef4444"; ctx.fillRect(30, 80, 220 * pr, 18);
+      ctx.font = "bold 14px monospace"; ctx.fillStyle = cust.isVIP ? "#fde047" : "#fff"; ctx.fillText(`${cust.isVIP ? "👑 VIP 2x" : "FIFO Head"}: ${Math.ceil(Math.max(0, cust.patience))}s`, 140, 120);
+      tex.needsUpdate = true;
+    }
+  };
+}
+
+function drawMinimap() {
+  const cvs = $("minimap-canvas"); if (!cvs || !gameActive) return;
+  const ctx = cvs.getContext("2d"), W = cvs.width, H = cvs.height, mx = x => Math.max(4, Math.min(W - 4, ((x + 9) / 18) * W)), mz = z => Math.max(4, Math.min(H - 4, ((z + 9) / 26) * H));
+  ctx.clearRect(0, 0, W, H); ctx.fillStyle = "rgba(15,23,42,0.9)"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(127,29,29,0.45)"; ctx.fillRect(mx(-7.8), mz(-8.5), mx(7.8) - mx(-7.8), mz(-1) - mz(-8.5));
+  ctx.fillStyle = "rgba(180,83,9,0.3)"; ctx.fillRect(mx(-7.8), mz(-1), mx(7.8) - mx(-7.8), mz(8) - mz(-1));
+  ctx.fillStyle = "rgba(51,65,85,0.65)"; ctx.fillRect(0, mz(13), W, H - mz(13));
+  kitchenStations.forEach(s => { const q = s.type === "Trash" ? -1 : getStockCount(s.type); ctx.fillStyle = q < 0 ? "#94a3b8" : q === 0 ? "#ef4444" : q <= 2 ? "#f59e0b" : "#22c55e"; ctx.beginPath(); ctx.arc(mx(s.pos.x), mz(s.pos.z), 3.2, 0, Math.PI * 2); ctx.fill(); });
+  ctx.fillStyle = customerFIFOQueue.peek()?.isVIP ? "#facc15" : "#38bdf8"; ctx.beginPath(); ctx.arc(mx(-2), mz(-0.2), 3.6, 0, Math.PI * 2); ctx.fill();
+  if (truck.state !== "idle") { ctx.fillStyle = truck.state === "parked" ? "#fbbf24" : "#60a5fa"; ctx.fillRect(mx(truckGroup.position.x) - 7, mz(TRUCK_LANE_Z) - 3.5, 14, 7); }
+  const px = mx(player.x), pz = mz(player.z), a0 = Math.atan2(-Math.cos(player.yaw), -Math.sin(player.yaw));
+  ctx.fillStyle = "rgba(251,191,36,0.35)"; ctx.beginPath(); ctx.moveTo(px, pz); ctx.arc(px, pz, 11, a0 - 0.5, a0 + 0.5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(px, pz, 3, 0, Math.PI * 2); ctx.fill();
+}
+
+function setupFPSTrayModel() {
+  fpsTrayMeshGroup = new THREE.Group();
+  fpsTrayMeshGroup.add(mk(new THREE.BoxGeometry(0.96, 0.035, 0.62), stdMat({ color: 0x94a3b8, metalness: 0.7, roughness: 0.2 })));
+  fpsTrayMeshGroup.position.set(0.28, -0.38, -0.74); fpsTrayMeshGroup.rotation.set(0.14, -0.12, 0);
+  camera.add(fpsTrayMeshGroup); scene.add(camera);
+}
+const getTraySurfaceYOffset = (m, s) => 0.018 + ({ burger: 0.05, fries: 0.225, soda: 0.325, chicken: 0.22, sundae: 0.175 }[m] || 0.12) * s;
+
+function updateCarriedTray3D() {
+  while (fpsTrayMeshGroup.children.length > 1) fpsTrayMeshGroup.remove(fpsTrayMeshGroup.children[1]);
+  const arr = trayStack.toArray(), total = arr.length, cols = total <= 3 ? Math.max(1, total) : Math.min(4, Math.ceil(total / 2)), rows = Math.ceil(total / cols);
+  arr.forEach((e, idx) => {
+    const mesh = create3DFoodMesh(e.item.model), col = idx % cols, row = Math.floor(idx / cols), inRow = (row === rows - 1 && total % cols !== 0) ? (total % cols) : cols;
+    const s = total <= 3 ? 0.42 : total <= 6 ? 0.35 : 0.28, sx = total <= 2 ? 0.30 : Math.min(0.27, 0.84 / cols), sz = rows <= 2 ? 0.24 : 0.18;
+    mesh.scale.set(s, s, s); mesh.position.set((col - (inRow - 1) / 2) * sx, getTraySurfaceYOffset(e.item.model, s), rows === 1 ? 0 : (row - (rows - 1) / 2) * sz);
+    fpsTrayMeshGroup.add(mesh);
+  });
+  const el = $("hud-tray-items"); el.innerHTML = total ? "" : `<span class="text-slate-500 italic text-[10px]">Empty</span>`;
+  arr.forEach((e, idx) => {
+    const top = idx === total - 1, b = document.createElement("span");
+    b.className = `px-1.5 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 border shrink-0 ${top ? "bg-emerald-950 border-emerald-500 text-emerald-200" : "bg-slate-800 border-slate-700 text-slate-200"}`;
+    b.innerHTML = `${e.item.emoji} <span class="hidden sm:inline text-slate-400 text-[9px]">${e.item.name}</span> <span class="mono text-[9px] opacity-75">${e.batchId}</span>${top ? ' <span class="text-[9px] text-amber-300">[TOP]</span>' : ''}`;
+    el.appendChild(b);
+  });
+}
+
+function build3DRealisticTruck() {
+  truckGroup = new THREE.Group(); truckWheels = [];
+  const cab = new THREE.Group(); cab.position.set(2.4, 1.05, 0);
+  cab.add(mk(new THREE.BoxGeometry(2.3, 2.1, 2.4), stdMat({ color: 0xf59e0b, roughness: 0.3 }), 0, 0.95, 0), mk(new THREE.BoxGeometry(0.08, 0.9, 2.1), new THREE.MeshPhysicalMaterial({ color: 0x0f172a, roughness: 0.1, transmission: 0.6, transparent: true, opacity: 0.85 }), 1.16, 1.25, 0, 0, 0, -0.15));
+  [-0.8, 0.8].forEach(hz => cab.add(mk(new THREE.BoxGeometry(0.1, 0.25, 0.35), basMat(0xfef08a), 1.16, 0.4, hz)));
+  const def = getCountryTextures(COUNTRIES[0]), flagGeo = new THREE.PlaneGeometry(1.55, 0.96, 8, 1); flagGeo.translate(-0.775, 0, 0);
+  truckGroup.cargoMesh = mk(new THREE.BoxGeometry(5.2, 2.7, 2.65), stdMat({ color: 0x2563eb, roughness: 0.4 }), -1.3, 2.38, 0);
+  truckSidePanelLeft = mk(new THREE.PlaneGeometry(4.2, 2), stdMat({ map: def.sideTex, roughness: 0.35 }), -1.3, 2.38, -1.335, 0, Math.PI);
+  truckSidePanelRight = mk(new THREE.PlaneGeometry(4.2, 2), stdMat({ map: def.sideTex, roughness: 0.35 }), -1.3, 2.38, 1.335);
+  truckFlagMesh = mk(flagGeo, stdMat({ map: def.flagTex, side: THREE.DoubleSide, roughness: 0.45 }), 0.95, 5.08, 0);
+  truckBeacon = mk(new THREE.OctahedronGeometry(0.35, 0), basMat(0xfacc15), -4.75, 3.1, 0); truckBeacon.visible = false;
+  truckGroup.add(mk(new THREE.BoxGeometry(7.6, 0.35, 1.9), stdMat({ color: 0x111827, metalness: 0.8, roughness: 0.3 }), -0.2, 0.85, 0), cab, truckGroup.cargoMesh, truckSidePanelLeft, truckSidePanelRight, mk(new THREE.CylinderGeometry(0.04, 0.04, 1.85, 10), stdMat({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 }), 0.95, 4.65, 0), mk(new THREE.SphereGeometry(0.08, 10, 10), stdMat({ color: 0xfacc15, metalness: 0.7 }), 0.95, 5.6, 0), truckFlagMesh, mk(new THREE.BoxGeometry(1.6, 0.08, 2.1), stdMat({ color: 0xd97706, roughness: 0.7 }), -4.75, 0.65, 0), truckBeacon);
+  const ttM = stdMat({ color: 0x18181b, roughness: 0.85 }), trM = stdMat({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.3 });
+  [[2.4, -1.15], [2.4, 1.15], [-1.6, -1.15], [-1.6, 1.15], [-2.8, -1.15], [-2.8, 1.15]].forEach(([wx, wz]) => { const wg = new THREE.Group(); wg.add(mk(new THREE.CylinderGeometry(0.48, 0.48, 0.32, 16), ttM, 0, 0, 0, Math.PI / 2), mk(new THREE.CylinderGeometry(0.27, 0.27, 0.33, 12), trM, 0, 0, 0, Math.PI / 2)); wg.position.set(wx, 0.48, wz); truckGroup.add(wg); truckWheels.push(wg); });
+  truckCratesGroup = new THREE.Group(); truckCratesGroup.position.set(-4.75, 0.7, 0); truckGroup.add(truckCratesGroup);
+  truckGroup.position.set(-38, 0, TRUCK_LANE_Z); scene.add(truckGroup);
+}
+
+function applyTruckCountryVisuals(c) {
+  const { flagTex, sideTex } = getCountryTextures(c); truckGroup.cargoMesh.material.color.set(c.color);
+  truckFlagMesh.material.map = flagTex; truckFlagMesh.material.needsUpdate = true;
+  truckSidePanelLeft.material.map = truckSidePanelRight.material.map = sideTex; truckSidePanelLeft.material.needsUpdate = truckSidePanelRight.material.needsUpdate = true;
+}
+function renderTruckCratesLIFO() {
+  while (truckCratesGroup.children.length) truckCratesGroup.remove(truckCratesGroup.children[0]);
+  const crates = truckCrateStack.toArray(), cTex = truck.country ? getCountryTextures(truck.country).crateTex : null;
+  crates.forEach((_, idx) => { const top = idx === crates.length - 1; truckCratesGroup.add(mk(new THREE.BoxGeometry(0.82, 0.48, 0.82), stdMat({ map: cTex, color: top ? 0xffffff : 0xd4d4d8, emissive: top ? 0xf59e0b : 0, emissiveIntensity: top ? 0.16 : 0, roughness: 0.65 }), 0, 0.24 + idx * 0.5, 0)); });
+}
+function updateTruck(dt, timeSec) {
+  if (truck.state === "idle") { truckGroup.position.x = -38; truckCollider.active = truckBeacon.visible = false; return; }
+  if (truckFlagMesh) { const pos = truckFlagMesh.geometry.attributes.position, sp = truck.state === "parked" ? 4.5 : 9.5; for (let i = 0; i < pos.count; i++) { const d = Math.abs(pos.getX(i)); pos.setZ(i, Math.sin(timeSec * sp + d * 4) * 0.085 * d); } pos.needsUpdate = true; }
+  const parkX = -1.5; let delta = 0;
+  if (truck.state === "arriving") {
+    delta = ((parkX - truckGroup.position.x) * 2.4 + 9.5) * dt; truckGroup.position.x += delta;
+    truckCollider.minX = truckGroup.position.x - 4.2; truckCollider.maxX = truckGroup.position.x + 3.8; truckCollider.active = true;
+    if (truckGroup.position.x >= parkX - 0.15) {
+      truckGroup.position.x = parkX; truck.state = "parked"; truckCollider.minX = parkX - 4.2; truckCollider.maxX = parkX + 3.8; truckCollider.active = truckBeacon.visible = true;
+      updateTruckStatusText(); showToast(`🚚 ${truck.country ? `${truck.country.flag} ${truck.country.code} ` : ""}Supply truck parked! Walk outside to pop crates.`, "info"); audio.truckHorn();
+    }
+  } else if (truck.state === "parked") { truckBeacon.visible = true; truckBeacon.rotation.y += 2.5 * dt; truckBeacon.position.y = 3.1 + Math.sin(timeSec * 4) * 0.25; }
+  else if (truck.state === "leaving") {
+    truckCollider.active = truckBeacon.visible = false; delta = 24 * dt; truckGroup.position.x += delta;
+    if (truckGroup.position.x > 34) {
+      truck.state = "idle";
+      if (!truckDispatchQueue.isEmpty()) { const nc = truckDispatchQueue.dequeue(); logDSAOp("FIFO", "dequeue()", `Dispatch next truck ${nc.code}`, "O(1)"); launchCountryTruck(nc); }
+      else { setTruckStatus("Ready"); refreshImportButtons(); }
+    }
+  }
+  if (delta) { const spin = (delta / (0.48 * 2 * Math.PI)) * Math.PI * 2; truckWheels.forEach(w => w.rotation.z -= spin); }
+}
+
+function create3DFoodMesh(type) {
+  const g = new THREE.Group();
+  if (type === "burger") g.add(mk(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 16), stdMat(0xd97706)), mk(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 16), stdMat(0x451a03), 0, 0.09, 0), mk(new THREE.BoxGeometry(0.55, 0.03, 0.55), stdMat(0xfbbf24), 0, 0.14, 0), mk(new THREE.SphereGeometry(0.36, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2), stdMat(0xf59e0b), 0, 0.18, 0));
+  else if (type === "fries") { g.add(mk(new THREE.BoxGeometry(0.4, 0.45, 0.3), stdMat(0xef4444))); for (let i = -0.12; i <= 0.12; i += 0.08) g.add(mk(new THREE.BoxGeometry(0.06, 0.35, 0.06), stdMat(0xfbbf24), i, 0.22, 0)); }
+  else if (type === "soda") g.add(mk(new THREE.CylinderGeometry(0.24, 0.18, 0.65, 16), stdMat(0x0284c7)), mk(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 8), stdMat(0xf43f5e), 0.05, 0.38, 0));
+  else if (type === "chicken") { const m = mk(new THREE.SphereGeometry(0.25, 12, 12), stdMat(0xb45309)); m.scale.set(1.4, 0.9, 0.9); g.add(m, mk(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8), stdMat(0xfef3c7), 0.35, 0, 0, 0, 0, Math.PI / 2)); }
+  else if (type === "sundae") g.add(mk(new THREE.CylinderGeometry(0.24, 0.15, 0.35, 16), stdMat({ color: 0xe0f2fe, roughness: 0.1 })), mk(new THREE.SphereGeometry(0.22, 16, 16), stdMat(0xf8fafc), 0, 0.2, 0), mk(new THREE.SphereGeometry(0.08, 12, 12), stdMat(0xdc2626), 0, 0.42, 0));
+  return g;
+}
+
+function updateQueueSlotPositions() {
+  const slots = [new THREE.Vector3(-2, 0, 0.4), new THREE.Vector3(-2, 0, 1.8), new THREE.Vector3(-2, 0, 3.2), new THREE.Vector3(-2, 0, 4.6)];
+  customerFIFOQueue.toArray().forEach((c, i) => { if (c.state === "IN_QUEUE") c.targetPos.copy(slots[Math.min(i, slots.length - 1)]); });
+}
+function spawnQueueCustomer() {
+  if (!gameActive || customerFIFOQueue.size() >= 4) return;
+  customersSpawnedCount++; const isVIP = customersSpawnedCount % 4 === 0;
+  const c = new StylizedCustomer3D([...FOOD_MENU].sort(() => Math.random() - 0.5).slice(0, 1 + Math.floor(Math.random() * 3)), isVIP);
+  customerFIFOQueue.enqueue(c); logDSAOp("FIFO", "enqueue()", `${c.orderId} joined queue (size: ${customerFIFOQueue.size()})`, "O(1)");
+  if (isVIP) { audio.vipChime(); showToast("👑 VIP CUSTOMER ARRIVED! Fulfill for 2x Reward & +10s!", "warn"); } else audio.doorChime();
+  updateQueueSlotPositions();
+}
+
+function updatePlayer(dt) {
+  if (!gameActive || isPaused) return;
+  let mx = (keys["KeyD"] || keys["ArrowRight"] ? 1 : 0) - (keys["KeyA"] || keys["ArrowLeft"] ? 1 : 0), mz = (keys["KeyS"] || keys["ArrowDown"] ? 1 : 0) - (keys["KeyW"] || keys["ArrowUp"] ? 1 : 0);
+  if (joystickActive) { mx = joystickVector.x; mz = joystickVector.y; }
+  const boost = streak >= 3 ? 1.25 : 1, sprint = keys["ShiftLeft"] || keys["ShiftRight"] || mobileSprint;
+  if (Math.abs(mx) > 0.05 || Math.abs(mz) > 0.05) {
+    const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
+    const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw), step = (sprint ? player.sprintSpeed : player.speed) * boost * dt;
+    player.x = resolvePlayerCollision(player.x + (mx * rx - mz * fx) * step, player.z, player.radius).x;
+    player.z = resolvePlayerCollision(player.x, player.z + (mx * rz - mz * fz) * step, player.radius).z;
+    player.bob += (sprint ? 17 : 12) * dt; if (Math.sin(player.bob) > 0.96) audio.footstep();
+  }
+  camera.position.set(player.x, player.y + Math.sin(player.bob) * 0.04, player.z);
+  camera.rotation.order = "YXZ"; camera.rotation.y = player.yaw; camera.rotation.x = player.pitch;
+  $("location-badge").innerText = player.z < -1 ? "📍 Kitchen Picking Bays" : player.z <= 8 ? "📍 Dining Hall & FIFO Counter" : player.x > 8 ? "📍 Expanded Customer Parking Lot" : player.x < -10 ? "📍 City Bus Stop Shelter" : "📍 Supply Avenue & Truck Ramp";
+  checkInteractiveFocus();
+}
+
+function checkInteractiveFocus() {
+  const prompt = $("action-prompt"), ch = $("crosshair"), mob = $("btn-giant-action"), hint = document.body.classList.contains("is-touch") ? "Tap ⚡" : "Press [E / SPACE]";
+  interactablePrompt = null; _vPlayer.set(player.x, 0, player.z);
+  for (const s of kitchenStations) {
+    if (_vPlayer.distanceTo(s.pos) < 2.25) {
+      const fb = s.type === "Trash" ? null : inventoryHT.get(s.type)?.batches.peek();
+      interactablePrompt = { type: "station", target: s, icon: s.icon, text: s.type === "Trash" ? `${hint} to LIFO Pop Top Item` : `${hint}: Pick ${s.type} (x${getStockCount(s.type)}${fb ? ` • ${fb.batchId}` : ""})` };
+      break;
+    }
+  }
+  const front = customerFIFOQueue.peek();
+  if (!interactablePrompt && front?.state === "IN_QUEUE" && _vPlayer.distanceTo(_vReg) < 2.75) interactablePrompt = { type: "serve_queue", customer: front, icon: front.isVIP ? "👑" : "🛎️", text: `${hint}: Fulfill ${front.isVIP ? "VIP " : ""}(${front.orderItems.map(i => i.emoji).join(" ")})` };
+  if (!interactablePrompt && truck.state === "parked" && !truckCrateStack.isEmpty()) {
+    _vRamp.set(truckGroup.position.x - 4.75, 0, truckGroup.position.z); _vSide.set(truckGroup.position.x - 2.6, 0, truckGroup.position.z - 1.45);
+    if (_vPlayer.distanceTo(_vRamp) < 3.9 || _vPlayer.distanceTo(_vSide) < 2.9) { const top = truckCrateStack.peek(); interactablePrompt = { type: "truck_crate", icon: "📦", text: `${hint}: POP ${truck.country ? `${truck.country.flag} ` : ""}${top ? top.crateId : ""} (${truckCrateStack.size()} left)` }; }
+  }
+  if (interactablePrompt) { prompt.style.opacity = "1"; $("prompt-icon").textContent = interactablePrompt.icon; $("prompt-text").textContent = interactablePrompt.text; ch?.classList.add("focused"); mob?.classList.add("ring-4", "ring-emerald-400", "scale-105"); }
+  else { prompt.style.opacity = "0"; ch?.classList.remove("focused"); mob?.classList.remove("ring-4", "ring-emerald-400", "scale-105"); }
+}
+
+function triggerInteract() {
+  if (!gameActive || isPaused || !interactablePrompt) return; haptic(15);
+  if (interactablePrompt.type === "station") {
+    const s = interactablePrompt.target;
+    if (s.type === "Trash") { if (trayStack.isEmpty()) showToast("🗑️ LIFO Tray stack is already empty.", "info"); else undoLastItem(); }
+    else if (getStockCount(s.type) > 0) {
+      const c = consumeFIFOBatch(s.type), rec = inventoryHT.get(s.type);
+      trayStack.push({ item: rec, batchId: c.batchId, ttl: c.ttl }); logDSAOp("LIFO", "push()", `Tray +${s.type} (${c.batchId}) [size:${trayStack.size()}]`, "O(1)");
+      audio.itemAdd(); updateCarriedTray3D(); updateStockHUD();
+    } else {
+      audio.mistakeBuzzer(); haptic([30, 30, 30]); const sup = COUNTRIES[inventoryHT.get(s.type, true).supplierIdx];
+      showToast(`⚠️ ${s.type} OUT! Tap ${sup.flag} to dispatch ${sup.label}.`, "warn"); if (truck.state === "idle") setTruckStatus(`⚠️ Out of ${s.type}! Call ${sup.flag}`);
+    }
+  } else if (interactablePrompt.type === "serve_queue") serveCustomerInQueue(interactablePrompt.customer);
+  else if (interactablePrompt.type === "truck_crate") unloadCrateFromTruck();
+}
+
+function serveCustomerInQueue(customer) {
+  if (trayStack.isEmpty()) { showToast("🍽️ LIFO Tray is empty! Pick items from kitchen bays first.", "warn"); return; }
+  const req = customer.orderItems, tray = trayStack.toArray().map(e => e.item);
+  const ok = tray.length === req.length && tray.map(i => i.name).sort().every((n, i) => n === req.map(r => r.name).sort()[i]);
+  if (ok) {
+    audio.submitSuccess(); haptic([20, 30, 40]); streak++;
+    const mult = Math.min(3, 1 + Math.floor((streak - 1) / 2) * 0.5), vipMult = customer.isVIP ? 2 : 1;
+    const pts = Math.round(req.reduce((s, i) => s + i.points, 0) * mult * vipMult), cash = req.reduce((s, i) => s + i.price, 0) * vipMult;
+    score += pts; earnings += cash; servedCount++; customer.setHappyMood(true); if (customer.isVIP && gameMode === "timed") timeLeft += 10;
+    spawnCelebrationBurst(-2, 1.8, -0.4, customer.isVIP ? [0xfacc15, 0xfef08a, 0xa855f7, 0x38bdf8] : undefined);
+    showToast(`${customer.isVIP ? "👑 VIP 2x" : "✅ Fulfilled"}! +$${cash.toFixed(2)} | +${pts} pts${customer.isVIP && gameMode === "timed" ? " (+10s!)" : ""}`, "success");
+    trayStack.clear(); updateCarriedTray3D(); updateHUD();
+    const served = customerFIFOQueue.dequeue(); logDSAOp("FIFO", "dequeue()", `Served ${served.orderId} (+$${cash.toFixed(2)})`, "O(1)"); updateQueueSlotPositions();
+    const tbl = diningTables.find(t => !t.occupied);
+    if (tbl) { tbl.occupied = true; customer.assignedTable = tbl; customer.state = "WALKING_TO_TABLE"; customer.targetPos.copy(tbl.chairPos); customer.populateCarriedTray(); customer.carriedTray.visible = true; }
+    else customer.finishDiningAndLeave();
+    diningCustomers.push(customer); const rid = roundId; setTimeout(() => { if (rid === roundId) spawnQueueCustomer(); }, 2400);
+  } else { audio.mistakeBuzzer(); haptic([50, 30, 50]); mistakes++; streak = 0; customer.setHappyMood(false); updateHUD(); showToast(`❌ Order mismatch! Wanted: ${req.map(i => i.emoji).join(" ")}`, "error"); }
+}
+
+function undoLastItem() {
+  if (!gameActive || isPaused || trayStack.isEmpty()) return;
+  haptic(15); audio.undoPop(); const p = trayStack.pop();
+  logDSAOp("LIFO", "pop()", `Removed ${p.item.name} (${p.batchId})`, "O(1)");
+  restoreToBatch(p.item.name, p); updateCarriedTray3D(); updateStockHUD(); showToast(`↩️ LIFO Popped ${p.item.emoji} ${p.item.name} back to ${p.batchId}`, "info");
+}
+
+function launchCountryTruck(c) {
+  truck.country = c; truck.state = "arriving"; truckGroup.position.x = -38; applyTruckCountryVisuals(c); truckCrateStack.clear();
+  for (let i = 1; i <= 4; i++) truckCrateStack.push({ crateId: `CR-${c.code}-${i}`, items: c.items, qtyPerItem: IMPORT_BOX_QTY });
+  logDSAOp("LIFO", "push(x4)", `Loaded 4 ${c.code} crates onto truck`, "O(1)");
+  renderTruckCratesLIFO(); audio.truckHorn(); updateTruckStatusText(); showToast(`🚚 ${c.flag} ${c.countryName} (${c.label}) truck dispatched!`, "info"); refreshImportButtons();
+}
+
+function startImportTruck(idx) {
+  if (!gameActive) return; haptic(15); const c = COUNTRIES[idx];
+  if (truck.state === "idle") { launchCountryTruck(c); return; }
+  if (truck.country?.code === c.code && truck.state !== "leaving") { showToast(`🚚 ${c.flag} ${c.code} truck is already arriving/parked outside!`, "info"); return; }
+  if (truckDispatchQueue.toArray().some(q => q.code === c.code)) { showToast(`⏳ ${c.flag} ${c.code} truck is already in the dispatch queue.`, "info"); return; }
+  truckDispatchQueue.enqueue(c); logDSAOp("FIFO", "enqueue()", `Queued ${c.code} truck (#${truckDispatchQueue.size()})`, "O(1)");
+  audio.itemAdd(); updateTruckStatusText(); refreshImportButtons(); showToast(`📋 Queued ${c.flag} ${c.countryName} truck (#${truckDispatchQueue.size()} next)!`, "info");
+}
+
+function unloadCrateFromTruck() {
+  if (truckCrateStack.isEmpty()) return;
+  const popped = truckCrateStack.pop(); logDSAOp("LIFO", "pop()", `Unloaded ${popped.crateId} from truck`, "O(1)"); audio.crateLift();
+  const batches = popped.items.map(name => {
+    const rec = inventoryHT.get(name, true), bId = `B${++batchSequence}`;
+    rec.batches.enqueue({ batchId: bId, qty: popped.qtyPerItem, ttl: 85, maxTtl: 85, source: truck.country.code });
+    logDSAOp("FIFO", "enqueue()", `+${popped.qtyPerItem} ${name} batch ${bId}`, "O(1)"); return `${rec.emoji} ${bId}`;
+  });
+  renderTruckCratesLIFO(); rebuildRestockPriorityQueue(); updateStockHUD();
+  showToast(`📦 Popped ${popped.crateId} ➡️ Enqueued FIFO: ${batches.join(", ")}`, "success"); updateTruckStatusText();
+  if (truckCrateStack.isEmpty()) {
+    audio.deliveryComplete(); haptic([20, 20, 30]); spawnCelebrationBurst(truckGroup.position.x - 4.5, 1.5, TRUCK_LANE_Z);
+    const rid = roundId; setTimeout(() => { if (rid === roundId && truck.state === "parked") { truck.state = "leaving"; updateTruckStatusText(); refreshImportButtons(); } }, 650);
+  }
+}
+
+const setTruckStatus = msg => { if ($("truck-status")) $("truck-status").innerText = msg; };
+function updateTruckStatusText() {
+  const q = truckDispatchQueue.toArray(), suf = q.length ? ` | Next: ${q.map(c => c.flag).join("➡️")}` : "";
+  setTruckStatus(truck.state === "idle" ? "Ready" : truck.state === "arriving" ? `🚚 ${truck.country.flag} arriving${suf}` : truck.state === "parked" ? (truckCrateStack.isEmpty() ? `✅ ${truck.country.flag} Done${suf}` : `📦 ${truck.country.flag} (${truckCrateStack.size()} crates)${suf}`) : `💨 ${truck.country.flag} leaving${suf}`);
+}
+
+function refreshImportButtons() {
+  const qCodes = new Set(truckDispatchQueue.toArray().map(q => q.code));
+  document.querySelectorAll("#import-buttons button").forEach((b, i) => {
+    const c = COUNTRIES[i], cur = truck.state !== "idle" && truck.state !== "leaving" && truck.country?.code === c.code, q = qCodes.has(c.code);
+    b.disabled = !gameActive || cur || q; b.classList.toggle("opacity-50", b.disabled); b.classList.toggle("ring-2", cur || q); b.classList.toggle("ring-amber-400", cur); b.classList.toggle("ring-emerald-400", q && !cur);
+  });
+}
+
+function updatePriorityAlertHUD() {
+  const badge = $("priority-alert-badge"); if (!badge) return; const top = restockPQ.peek();
+  if (!top) { badge.className = "bg-slate-950/90 backdrop-blur border border-emerald-500/60 px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] mono text-emerald-200 shadow"; badge.innerHTML = "✅ PQ: Stock Balanced"; return; }
+  const { num, flag } = COUNTRIES[top.supplierIdx];
+  if (top.qty === 0) { badge.className = "bg-rose-950/95 backdrop-blur border border-rose-400 px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] mono text-rose-100 shadow animate-pulse"; badge.innerHTML = `🚨 PQ #1 OUT: ${top.emoji} <b>${top.name}</b> ➡️ [${num}] ${flag}`; }
+  else if (top.qty <= 3 || (top.minTtl !== null && top.minTtl <= 15)) { badge.className = "bg-amber-950/95 backdrop-blur border border-amber-400 px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] mono text-amber-100 shadow"; badge.innerHTML = `⚠️ PQ #1: ${top.emoji} <b>${top.name}</b> (x${top.qty}, ${top.minTtl}s) ➡️ ${flag}`; }
+  else { badge.className = "bg-slate-950/90 backdrop-blur border border-sky-500/50 px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] mono text-sky-200 shadow"; badge.innerHTML = `📊 PQ Next: ${top.emoji} ${top.name} (x${top.qty}${top.minTtl ? `, ${top.minTtl}s` : ""})`; }
+}
+
+function updateStockHUD() {
+  const bar = $("hud-stock-bar"); if (!bar) return; bar.innerHTML = "";
+  FOOD_MENU.forEach(item => {
+    const qty = getStockCount(item.name), front = inventoryHT.get(item.name)?.batches.peek(), pill = document.createElement("span");
+    pill.className = `px-2 py-0.5 rounded-lg border flex items-center gap-1 shrink-0 ${qty === 0 ? "bg-rose-950 border-rose-500 text-rose-200 animate-pulse" : (qty <= 2 || front?.ttl <= 15) ? "bg-amber-950 border-amber-500 text-amber-200" : "bg-slate-950 border-slate-700 text-slate-200"}`;
+    pill.innerHTML = `<span>${item.emoji}</span><span class="hidden sm:inline text-slate-400 text-[9px]">${item.sku}</span><span class="hidden md:inline">${item.name}</span><b>${qty === 0 ? "OUT" : "x" + qty}</b><span class="text-[9px] opacity-80">${front ? `(${Math.ceil(front.ttl)}s)` : ""}</span>`;
+    bar.appendChild(pill);
+  });
+}
+
+function updateOrderMiniHUD() {
+  const card = $("order-hud-card"), qArr = customerFIFOQueue.toArray(), front = qArr[0]; if (!card) return;
+  if (!gameActive || front?.state !== "IN_QUEUE") { card.classList.add("hidden"); return; }
+  card.classList.remove("hidden"); card.classList.toggle("border-yellow-400", !!front.isVIP); card.classList.toggle("border-amber-500/60", !front.isVIP);
+  $("order-hud-title").textContent = front.isVIP ? "👑 VIP HEAD (2x)" : "⏳ FIFO HEAD";
+  $("order-hud-items").textContent = front.orderItems.map(i => i.emoji).join(" ");
+  $("order-hud-time").textContent = `${Math.ceil(Math.max(0, front.patience))}s`;
+  $("order-hud-qlen").textContent = `Q:${qArr.length}`;
+  const r = Math.max(0, Math.min(1, front.patience / front.maxPatience)), bar = $("order-hud-patience");
+  bar.style.width = `${r * 100}%`; bar.className = `h-full transition-all duration-150 ${r > 0.45 ? "bg-emerald-500" : r > 0.2 ? "bg-amber-500" : "bg-rose-500"}`;
+  const waiting = qArr.slice(1).map((c, idx) => `#${idx + 2}${c.isVIP ? "👑" : ""}:${c.orderItems.map(i => i.emoji).join("")}`).join(" ");
+  $("order-hud-next").textContent = waiting ? `Next: ${waiting}` : "Next: empty";
+}
+
+function togglePause(force) {
+  if (!gameActive || inspectorOpen) return;
+  manualPaused = typeof force === "boolean" ? force : !manualPaused; isPaused = manualPaused;
+  $("pause-overlay").classList.toggle("hidden", !manualPaused); $("btn-pause").textContent = manualPaused ? "▶" : "⏸";
+  if (manualPaused) { clearMovementKeys(); document.exitPointerLock?.(); } else lastFrameTime = performance.now();
+}
+function toggleDSAInspector(force) {
+  if (!gameActive) return;
+  inspectorOpen = typeof force === "boolean" ? force : !inspectorOpen; isPaused = inspectorOpen || manualPaused;
+  if (inspectorOpen) { clearMovementKeys(); document.exitPointerLock?.(); $("pause-overlay").classList.add("hidden"); $("modal-dsa-inspector").classList.remove("hidden"); switchInspectorTab(activeInspectorTab); }
+  else { $("modal-dsa-inspector").classList.add("hidden"); if (manualPaused) $("pause-overlay").classList.remove("hidden"); lastFrameTime = performance.now(); }
+}
+function switchInspectorTab(tabId) {
+  activeInspectorTab = tabId;
+  document.querySelectorAll(".dsa-tab").forEach(b => b.className = `dsa-tab px-3 py-2 rounded-t-xl font-bold border-b-2 transition shrink-0 ${b.dataset.tab === tabId ? "bg-slate-900 text-sky-300 border-sky-400" : "text-slate-400 border-transparent hover:text-slate-200"}`);
+  renderInspectorContent();
+}
+function setInspectorSort(field) { inspectorSortBy = field; renderInspectorContent(); }
+function quickDispatchFromInspector(idx) { manualPaused = false; $("pause-overlay").classList.add("hidden"); $("btn-pause").textContent = "⏸"; toggleDSAInspector(false); startImportTruck(idx); }
+
+function renderInspectorContent() {
+  const body = $("dsa-inspector-body"); if (!body) return;
+  const q = ($("dsa-search-input")?.value || "").trim();
+  let html = q && activeInspectorTab !== "search" ? renderSearchResultsCard(q) : "";
+  if (activeInspectorTab === "search") html += renderSearchResultsCard(q) + renderHashTableBucketsCard(q);
+  else if (activeInspectorTab === "fifo") html += renderFIFOQueuesCard();
+  else if (activeInspectorTab === "lifo") html += renderLIFOStacksCard();
+  else if (activeInspectorTab === "pq") html += renderPriorityQueueCard();
+  else if (activeInspectorTab === "tree") html += renderTreesAndBSTCard();
+  else if (activeInspectorTab === "trace") html += renderTraceAndMetricsCard();
+  body.innerHTML = html;
+}
+
+function renderSearchResultsCard(q) {
+  const exactName = FOOD_MENU.find(m => m.name.toLowerCase() === q.toLowerCase())?.name || "";
+  const exact = q ? (inventoryHT.get(exactName) || skuLookupHT.get(q.toUpperCase())) : null, rawMatches = inventoryBST.searchQuery(q);
+  const cmpMap = { name: (a, b) => a.name.localeCompare(b.name), stock: (a, b) => getStockCount(a.name) - getStockCount(b.name), price: (a, b) => b.price - a.price, ttl: (a, b) => (a.batches.peek()?.ttl ?? 999) - (b.batches.peek()?.ttl ?? 999) };
+  const { sorted: matches, comps } = mergeSortWithCount(rawMatches, cmpMap[inspectorSortBy] || cmpMap.name);
+  return `<div class="bg-slate-950 border border-sky-500/40 rounded-xl p-3 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-black text-sky-300 text-sm">🔍 HASH SEARCH O(1), BST FILTER &amp; MERGE SORT O(n log n)</h4><p class="text-slate-400 mono text-[11px]">${exact ? `⚡ O(1) Hash Table Exact Hit for "${q}" at bucket #${inventoryHT.hash(exact.name)}` : `🌳 BST Search: ${rawMatches.length} hit(s) (${inventoryBST.lastComps} checks) • MergeSort(${inspectorSortBy}): ${comps} comparisons`}</p></div><div class="flex items-center gap-1 mono text-[10px]"><span class="text-slate-400">MergeSort:</span>${[["name", "Name"], ["stock", "Low Stock"], ["ttl", "Expiring"], ["price", "Price"]].map(([k, l]) => `<button onclick="setInspectorSort('${k}')" class="px-2 py-1 rounded-lg border ${inspectorSortBy === k ? "bg-sky-500/30 border-sky-400 text-sky-200 font-bold" : "bg-slate-900 border-slate-700 text-slate-400 hover:text-white"}">${l}</button>`).join("")}</div></div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${!matches.length ? `<div class="col-span-full text-slate-500 italic py-4 text-center">No matching SKUs found for "${q}".</div>` : matches.map(r => { const qty = getStockCount(r.name), front = r.batches.peek(), sup = COUNTRIES[r.supplierIdx]; return `<div class="bg-slate-900 border ${qty === 0 ? "border-rose-500/60" : "border-slate-700"} rounded-xl p-2.5 space-y-1.5 mono"><div class="flex items-center justify-between"><span class="font-bold text-white">${r.emoji} ${r.name}</span><span class="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 text-[10px]">${r.sku} • $${r.price.toFixed(2)}</span></div><div class="text-[11px] text-slate-400">Category: <b class="text-slate-200">${r.category}</b></div><div class="text-[11px] text-slate-400">Stock: <b class="${qty === 0 ? "text-rose-400" : qty <= 2 ? "text-amber-300" : "text-emerald-400"}">x${qty}</b>${front ? ` • Next FIFO: <span class="text-amber-200">${front.batchId} (${Math.ceil(front.ttl)}s)</span>` : ""}</div><div class="flex items-center justify-between pt-1"><span class="text-[10px] text-slate-400">Supplier: ${sup.flag} ${sup.code}</span><button onclick="quickDispatchFromInspector(${r.supplierIdx})" class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/40 text-sky-200 border border-sky-400/50 text-[10px] font-bold">Call [${sup.num}] ${sup.flag}</button></div></div>`; }).join("")}</div></div>`;
+}
+
+function renderHashTableBucketsCard(q) {
+  const ht = inventoryHT.explainHash(q || "Burger");
+  return `<div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5"><div class="flex flex-wrap items-center justify-between gap-2"><h4 class="font-black text-amber-300 text-sm">🗂️ HASH TABLE BUCKETS (Size = ${inventoryHT.size}, Separate Chaining)</h4><span class="mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-200">O(1) Average Lookup</span></div><div class="bg-slate-900 border border-slate-800 rounded-lg p-2 mono text-[11px] text-slate-300"><span class="text-sky-300 font-bold">Hash Trace for "${ht.normalized}":</span> <span class="text-slate-400">h=(h*31+ASCII)%11 → </span><span class="text-amber-200">${ht.steps.join(" → ")}</span><b class="text-emerald-400"> ⇒ Bucket[${ht.bucket}]</b></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mono text-[11px]">${inventoryHT.getBuckets().map((b, i) => `<div class="flex items-center gap-2 bg-slate-900 border ${i === ht.bucket ? "border-amber-400/80" : "border-slate-800"} rounded-lg px-2.5 py-1.5"><span class="px-1.5 py-0.5 bg-slate-800 text-amber-400 rounded font-bold">Bucket[${i}]</span><div class="flex flex-wrap gap-1">${!b.length ? `<span class="text-slate-600 italic">NULL</span>` : b.map(([k, v]) => `<span class="px-2 py-0.5 rounded bg-sky-950 border border-sky-500/40 text-sky-200">${v.emoji} ${k} (${v.sku}: x${getStockCount(k)})</span>`).join(" → ")}</div></div>`).join("")}</div></div>`;
+}
+
+function renderFIFOQueuesCard() {
+  const custArr = customerFIFOQueue.toArray(), truckQ = truckDispatchQueue.toArray();
+  return `<div class="space-y-3"><div class="bg-slate-950 border border-emerald-500/40 rounded-xl p-3 space-y-2 mono"><div class="flex justify-between items-center"><h4 class="font-black text-emerald-300 text-sm">⏳ CUSTOMER DISPATCH QUEUE (Linked List Head/Tail FIFO)</h4><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">enqueue/dequeue O(1)</span></div><div class="flex flex-wrap items-center gap-2">${!custArr.length ? `<span class="text-slate-500 italic">Queue is empty (head = tail = null).</span>` : custArr.map((c, i) => `<div class="px-3 py-2 rounded-xl border ${i === 0 ? "bg-emerald-950/80 border-emerald-400 text-emerald-100" : "bg-slate-900 border-slate-700 text-slate-300"}"><div class="text-[10px] font-bold">${i === 0 ? "HEAD (DEQUEUE NEXT)" : i === custArr.length - 1 ? `TAIL (#${i + 1})` : `NODE #${i + 1}`} • ${c.orderId}</div><div class="text-base">${c.orderItems.map(x => x.emoji).join(" ")}</div><div class="text-[10px]">Patience: ${Math.ceil(Math.max(0, c.patience))}s</div></div>`).join(`<span class="text-emerald-400 font-bold">→ next →</span>`)}</div></div><div class="bg-slate-950 border border-sky-500/40 rounded-xl p-3 space-y-2 mono"><h4 class="font-black text-sky-300 text-sm">🚚 TRUCK DISPATCH QUEUE (FIFO Supplier Arrivals)</h4><div class="flex flex-wrap items-center gap-2">${truck.state !== "idle" && truck.country ? `<div class="px-3 py-1.5 rounded-xl border bg-amber-950/80 border-amber-400 text-amber-100 text-[11px] font-bold">ACTIVE: ${truck.country.flag} ${truck.country.code} (${truck.state.toUpperCase()})</div>` : ""}${!truckQ.length ? `<span class="text-slate-500 italic">${truck.state === "idle" ? "No trucks active or queued." : "No additional trucks queued."}</span>` : truckQ.map((c, i) => `<div class="px-3 py-1.5 rounded-xl border bg-slate-900 border-sky-500/40 text-sky-200 text-[11px]">#${i + 1} ${c.flag} ${c.code} (${c.icon})</div>`).join(`<span class="text-slate-500 font-bold">➡️</span>`)}</div></div><div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2 mono"><h4 class="font-black text-amber-300 text-sm">📦 PERISHABLE STOCK BATCH QUEUES (FIFO Consumption)</h4><div class="space-y-2">${FOOD_MENU.map(it => { const bs = inventoryHT.get(it.name).batches.toArray(); return `<div class="bg-slate-900 border border-slate-800 rounded-lg p-2 flex flex-wrap items-center gap-2"><span class="w-36 font-bold text-white">${it.emoji} ${it.name} (${it.sku})</span><div class="flex flex-wrap items-center gap-1.5 flex-1">${!bs.length ? `<span class="text-rose-400 font-bold">EMPTY QUEUE (OUT OF STOCK)</span>` : bs.map((b, bi) => `<span class="px-2 py-1 rounded border text-[10px] ${bi === 0 ? "bg-amber-950 border-amber-400 text-amber-200" : "bg-slate-800 border-slate-700 text-slate-300"}">${bi === 0 ? "HEAD ▶ " : ""}${b.batchId} [x${b.qty}] • Exp ${Math.ceil(b.ttl)}s (${b.source})</span>`).join(`<span class="text-slate-500">➡️</span>`)}</div></div>`; }).join("")}</div></div></div>`;
+}
+
+function renderLIFOStacksCard() {
+  const trayArr = trayStack.toArray(), crateArr = truckCrateStack.toArray();
+  return `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mono"><div class="bg-slate-950 border border-amber-500/40 rounded-xl p-3 space-y-2"><div class="flex justify-between items-center"><h4 class="font-black text-amber-300 text-sm">🍽️ PICKING TRAY STACK (LIFO)</h4><span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">push/pop O(1)</span></div><div class="flex flex-col-reverse gap-1.5 pt-2">${!trayArr.length ? `<div class="text-slate-500 italic py-4 text-center border border-dashed border-slate-800 rounded-lg">Tray Stack is Empty (top = -1)</div>` : trayArr.map((e, i) => { const top = i === trayArr.length - 1; return `<div class="px-3 py-2 rounded-lg border flex justify-between items-center ${top ? "bg-emerald-950 border-emerald-400 text-emerald-200 font-bold" : "bg-slate-900 border-slate-700 text-slate-300"}"><span>${e.item.emoji} ${e.item.name} (${e.batchId})</span><span class="text-[10px]">${top ? `⬅️ TOP [idx ${i}]` : `Index ${i}`}</span></div>`; }).join("")}</div></div><div class="bg-slate-950 border border-sky-500/40 rounded-xl p-3 space-y-2"><div class="flex justify-between items-center"><h4 class="font-black text-sky-300 text-sm">🚚 TRUCK PALLET STACK (LIFO)</h4><span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">push/pop O(1)</span></div><div class="flex flex-col-reverse gap-1.5 pt-2">${!crateArr.length ? `<div class="text-slate-500 italic py-4 text-center border border-dashed border-slate-800 rounded-lg">No Active Truck Crates (Dispatch Truck 1, 2, or 3)</div>` : crateArr.map((c, i) => { const top = i === crateArr.length - 1; return `<div class="px-3 py-2 rounded-lg border flex justify-between items-center ${top ? "bg-amber-950 border-amber-400 text-amber-200 font-bold" : "bg-slate-900 border-slate-700 text-slate-300"}"><span>📦 ${c.crateId} (+${c.qtyPerItem} ${c.items.join("/")})</span><span class="text-[10px]">${top ? `⬅️ TOP [idx ${i}]` : `Layer ${i + 1}`}</span></div>`; }).join("")}</div></div></div>`;
+}
+
+function renderPriorityQueueCard() {
+  const heapArr = restockPQ.heap;
+  const box = idx => { const n = heapArr[idx]; if (!n) return ""; const root = idx === 0; return `<div class="px-2.5 py-1.5 rounded-xl border text-center ${root ? "bg-rose-950/90 border-rose-400 text-rose-100" : "bg-slate-900 border-slate-700 text-slate-200"}"><div class="text-[9px] text-amber-300 font-bold">Heap[${idx}] ${root ? "(MIN ROOT)" : `← parent[${(idx - 1) >> 1}]`}</div><div class="text-xs font-bold">${n.emoji} ${n.name}</div><div class="text-[10px] text-sky-300">P = ${n.priority} (x${n.qty})</div></div>`; };
+  return `<div class="space-y-3 mono"><div class="bg-slate-950 border border-rose-500/40 rounded-xl p-3 space-y-3"><div class="flex flex-wrap justify-between items-center gap-2"><div><h4 class="font-black text-rose-300 text-sm">🚨 BINARY MIN-HEAP TREE VIEW (left=2i+1, right=2i+2)</h4><p class="text-[11px] text-slate-400">Priority: <b>(Total Stock × 100) + Min Batch TTL</b>. Lowest bubbles up to Root [0].</p></div><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">O(log n)</span></div><div class="space-y-2 py-1"><div class="flex justify-center">${box(0)}</div><div class="grid grid-cols-2 gap-3 max-w-md mx-auto">${box(1)}${box(2)}</div><div class="grid grid-cols-2 gap-3 max-w-md mx-auto">${box(3)}${box(4)}</div></div></div><div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5"><h4 class="font-bold text-amber-300 text-xs">📋 EXTRACTED URGENCY RANKING</h4>${restockPQ.toSortedArray().map((n, i) => { const sup = COUNTRIES[n.supplierIdx]; return `<div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border ${i === 0 && n.qty <= 3 ? "bg-rose-950/70 border-rose-400 text-rose-100" : "bg-slate-900 border-slate-800 text-slate-200"}"><div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-bold">Rank #${i + 1}</span><span>${n.emoji} <b>${n.name}</b> (${n.sku})</span></div><div class="flex items-center gap-3 text-[11px]"><span>Stock: <b>x${n.qty}</b></span><span>NextExp: <b>${n.minTtl !== null ? n.minTtl + "s" : "N/A"}</b></span><span class="text-sky-300">Score: ${n.priority}</span><button onclick="quickDispatchFromInspector(${n.supplierIdx})" class="px-2 py-1 rounded bg-sky-500/20 hover:bg-sky-500/40 border border-sky-400/50 text-sky-200 text-[10px] font-bold">Call [${sup.num}] ${sup.flag}</button></div></div>`; }).join("")}</div></div>`;
+}
+
+function renderTreesAndBSTCard() {
+  const bstBranch = (n, side = "ROOT") => !n ? `<div class="pl-4 text-[10px] text-slate-600 italic">${side}: null</div>` : `<div class="pl-3 border-l border-cyan-700/60 space-y-1"><div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-900 border border-cyan-500/40 text-[11px]"><span class="text-[9px] text-cyan-400 font-bold">[${side}]</span><span>${n.record.emoji} <b class="text-white">${n.record.name}</b></span><span class="text-emerald-400">x${getStockCount(n.record.name)}</span></div>${(n.left || n.right) ? `<div class="space-y-1">${bstBranch(n.left, "L <")}${bstBranch(n.right, "R >")}</div>` : ""}</div>`;
+  return `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mono"><div class="bg-slate-950 border border-purple-500/40 rounded-xl p-3 space-y-2"><h4 class="font-black text-purple-300 text-sm">🌳 SUPPLY HIERARCHY TREE (N-ary Tree)</h4><div class="pl-1 space-y-2 text-[11px]"><div class="font-bold text-amber-300">🏢 ${supplyTreeRoot.label}</div>${supplyTreeRoot.children.map(cat => `<div class="pl-4 border-l border-slate-700 space-y-1"><div class="font-bold text-sky-300">📁 ${cat.label}</div>${cat.children.map(l => `<div class="pl-4 border-l border-slate-800 text-slate-300 flex justify-between"><span>📄 ${l.label}</span><span class="text-emerald-400">x${getStockCount(l.data.name)}</span></div>`).join("")}</div>`).join("")}</div></div><div class="bg-slate-950 border border-cyan-500/40 rounded-xl p-3 space-y-3"><div><h4 class="font-black text-cyan-300 text-sm">🌲 BALANCED INVENTORY BST (O(log n) Search)</h4><p class="text-[11px] text-slate-400">Balanced mid-point insertion + In-Order Sorted Traversal.</p></div><div class="bg-slate-950/80 p-2 rounded-lg border border-slate-800">${bstBranch(inventoryBST.root)}</div><div class="space-y-1"><div class="text-[10px] text-cyan-300 font-bold">IN-ORDER TRAVERSAL (Left→Root→Right):</div><div class="flex flex-wrap gap-1">${inventoryBST.inOrder().map((r, i) => `<span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px]"><b>${i + 1}.</b> ${r.emoji} ${r.name}</span>`).join(" → ")}</div></div></div></div>`;
+}
+
+function renderTraceAndMetricsCard() {
+  const dsColor = { HASH: "text-sky-300 border-sky-500/40 bg-sky-950/60", FIFO: "text-emerald-300 border-emerald-500/40 bg-emerald-950/60", LIFO: "text-amber-300 border-amber-500/40 bg-amber-950/60", HEAP: "text-rose-300 border-rose-500/40 bg-rose-950/60", TREE: "text-purple-300 border-purple-500/40 bg-purple-950/60", SORT: "text-cyan-300 border-cyan-500/40 bg-cyan-950/60" };
+  return `<div class="space-y-3 mono"><div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${[["HASH O(1)", dsaMetrics.hashOps, "sky"], ["FIFO O(1)", dsaMetrics.fifoOps, "emerald"], ["LIFO O(1)", dsaMetrics.lifoOps, "amber"], ["HEAP O(log n)", dsaMetrics.heapOps, "rose"], ["BST/TREE", dsaMetrics.treeSortOps, "purple"]].map(([lbl, val, col]) => `<div class="bg-slate-950 border border-${col}-500/40 p-2.5 rounded-xl text-center"><div class="text-[10px] text-slate-400">${lbl}</div><div class="text-lg font-black text-${col}-300">${val}</div></div>`).join("")}</div><div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2"><div class="flex justify-between items-center"><h4 class="font-black text-cyan-300 text-sm">📜 LIVE DSA OPERATION EXECUTION TRACE</h4><span class="text-[10px] text-slate-400">Most recent ${dsaLogs.length} ops</span></div><div class="space-y-1 max-h-72 overflow-y-auto custom-scroll pr-1">${!dsaLogs.length ? `<div class="text-slate-500 italic py-6 text-center">No operations logged yet.</div>` : dsaLogs.map(l => `<div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px]"><div class="flex items-center gap-2"><span class="text-slate-500">[${l.ts}]</span><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${dsColor[l.ds] || "text-slate-300 border-slate-700"}">${l.ds}</span><b class="text-white">${l.op}</b><span class="text-slate-300">→ ${l.detail}</span></div><span class="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-[10px] font-bold">${l.complexity}</span></div>`).join("")}</div></div></div>`;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now(), dt = Math.min(0.1, (now - lastFrameTime) / 1000), tSec = now / 1000; lastFrameTime = now;
+  if (!isPaused) {
+    updatePlayer(dt); updateTruck(dt, tSec); updateTraffic(dt); updatePedestrians(dt); cloudsGroup.forEach(c => { c.position.x += c.speed * dt; if (c.position.x > 65) c.position.x = -65; }); updateKitchenVisuals(dt, tSec); updateConfetti(dt);
+    if (gameActive) {
+      tickBatchExpirations(dt);
+      customerFIFOQueue.toArray().forEach((c, i) => {
+        c.update(dt);
+        if (c.state === "IN_QUEUE" && i === 0 && (c.patience -= dt) <= 0) {
+          audio.mistakeBuzzer(); haptic([40, 40, 40]); mistakes++; streak = 0; updateHUD();
+          showToast(`😡 ${c.isVIP ? "VIP " : ""}FIFO Head customer lost patience and left!`, "error"); c.setHappyMood(false);
+          const left = customerFIFOQueue.dequeue(); logDSAOp("FIFO", "dequeue(TIMEOUT)", `${left.orderId} left queue`, "O(1)"); updateQueueSlotPositions();
+          c.finishDiningAndLeave(); diningCustomers.push(c); const rid = roundId; setTimeout(() => { if (rid === roundId) spawnQueueCustomer(); }, 2800);
+        }
+      });
+      for (let i = diningCustomers.length - 1; i >= 0; i--) diningCustomers[i].update(dt);
+      frontCustomerBubble?.update(customerFIFOQueue.peek()); updateOrderMiniHUD(); updateStockHUD(); drawMinimap();
+    }
+  }
+  renderer.render(scene, camera);
+}
+
+function loadHighScore() {
+  try { highScore = parseInt(localStorage.getItem("mini_tycoon_3d_highscore"), 10) || highScore; const n = localStorage.getItem("mini_tycoon_player_name"); if (n && $("input-player-name")) $("input-player-name").value = n; } catch (e) {}
+  $("lbl-hud-highscore").innerText = highScore;
+  if ($("menu-highscore-pill")) $("menu-highscore-pill").innerText = `🏆 Best: ${highScore} pts`;
+}
+
+function initGame() {
+  buildSupplyDataStructures(); seedStartingBatches(); loadHighScore();
+  const box = $("import-buttons"); box.innerHTML = "";
+  COUNTRIES.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.className = "px-2 py-1 bg-sky-500/25 hover:bg-sky-500/40 text-sky-100 border border-sky-400/60 rounded-xl text-xs font-black transition active:scale-95 flex items-center gap-1 shadow";
+    b.title = `Tap or press [${c.num}] to dispatch ${c.label} (${c.items.join(" + ")})`;
+    b.innerHTML = `<span class="hidden sm:inline text-xs font-black text-amber-400">[${c.num}]</span><span>${c.flag}</span><span class="text-[11px]">${c.icon}</span>`;
+    b.onclick = () => startImportTruck(i); box.appendChild(b);
+  });
+  init3D(); setupSpeechBubble(); updateStockHUD();
+}
+
+function resetWorldForRound() {
+  while (!customerFIFOQueue.isEmpty()) customerFIFOQueue.dequeue().destroy();
+  while (diningCustomers.length) diningCustomers.pop().destroy();
+  while (confettiParticles.length) { const p = confettiParticles.pop(); scene.remove(p); p.geometry.dispose(); p.material.dispose(); }
+  diningTables.forEach(t => { t.occupied = false; if (t.trayOnTableMesh) { scene.remove(t.trayOnTableMesh); t.trayOnTableMesh = null; } });
+  if (frontCustomerBubble) frontCustomerBubble.sprite.visible = false;
+  trayStack.clear(); truckCrateStack.clear(); truckDispatchQueue.clear();
+  truck.state = "idle"; truck.country = null; truckCollider.active = false;
+  if (truckGroup) truckGroup.position.x = -38; if (truckBeacon) truckBeacon.visible = false;
+  toggleMobileSprint(false); setTruckStatus("Ready"); refreshImportButtons();
+}
+
+function toggleGameplayViews(playing) {
+  $("screen-main-menu").classList.toggle("hidden", playing);
+  $("screen-gameplay").classList.toggle("hidden", !playing); $("screen-gameplay").classList.toggle("flex", playing);
+  $("hud-stats").classList.toggle("hidden", !playing); $("hud-stats").classList.toggle("flex", playing);
+  ["btn-quit", "btn-inspector", "btn-pause"].forEach(id => $(id).classList.toggle("hidden", !playing));
+  $("btn-end-shift").classList.toggle("hidden", !playing || gameMode !== "demo");
+}
+
+function startGameRound() {
+  audio.init(); haptic(20); closeMenuModals(); roundId++; resetDSAMetrics();
+  score = earnings = servedCount = mistakes = spoiledCount = streak = customersSpawnedCount = 0; timeLeft = 120;
+  inspectorOpen = isPaused = manualPaused = false; gameActive = true; clearMovementKeys();
+  $("pause-overlay").classList.add("hidden"); $("btn-pause").textContent = "⏸";
+  seedStartingBatches(); resetWorldForRound(); Object.assign(player, { x: 0, z: -4.5, yaw: 0, pitch: 0 });
+  for (let i = 0; i < 3; i++) spawnQueueCustomer();
+  $("modal-gameover").classList.add("hidden"); $("modal-dsa-inspector").classList.add("hidden");
+  toggleGameplayViews(true); updateCarriedTray3D(); updateStockHUD(); updateHUD(); onWindowResize(); requestAnimationFrame(onWindowResize);
+  clearInterval(gameTimer);
+  gameTimer = setInterval(() => {
+    if (isPaused) return;
+    if (gameMode === "timed") { timeLeft--; updateHUD(); if (timeLeft <= 0) endGameRound(); }
+    if (inspectorOpen) renderInspectorContent();
+  }, 1000);
+}
+
+function quitToMainMenu() {
+  roundId++; gameActive = isPaused = manualPaused = inspectorOpen = false; clearMovementKeys(); clearInterval(gameTimer); document.exitPointerLock?.();
+  resetWorldForRound(); closeMenuModals(); $("pause-overlay").classList.add("hidden"); $("modal-gameover").classList.add("hidden"); $("modal-dsa-inspector").classList.add("hidden");
+  toggleGameplayViews(false); loadHighScore();
+}
+
+async function endGameRound() {
+  gameActive = isPaused = manualPaused = inspectorOpen = false; clearMovementKeys(); clearInterval(gameTimer); document.exitPointerLock?.();
+  const isNew = gameMode === "timed" && score > highScore;
+  if (isNew) { highScore = score; try { localStorage.setItem("mini_tycoon_3d_highscore", highScore); } catch (e) {} }
+  $("pause-overlay").classList.add("hidden"); $("modal-dsa-inspector").classList.add("hidden");
+  $("go-score").innerText = `${score} pts`; $("go-earnings").innerText = `$${earnings.toFixed(2)}`;
+  $("go-served").innerText = servedCount; $("go-mistakes").innerText = `${mistakes} (${spoiledCount} spoiled)`;
+  $("go-highscore").innerText = `${highScore} pts`; $("go-new-record").classList.toggle("hidden", !isNew);
+  $("go-dsa-summary").innerHTML = `<div>🗂️ Hash Lookups: <b class="text-sky-300">${dsaMetrics.hashOps}</b></div><div>⏳ Linked FIFO Ops: <b class="text-emerald-300">${dsaMetrics.fifoOps}</b></div><div>📚 LIFO Stack Ops: <b class="text-amber-300">${dsaMetrics.lifoOps}</b></div><div>🚨 Min-Heap Updates: <b class="text-rose-300">${dsaMetrics.heapOps}</b></div>`;
+  const saved = await saveShiftToDB({ playerName: getPlayerName(), gameMode, score, earnings, servedCount, mistakes, spoiledCount, dsaMetrics: { ...dsaMetrics }, timestamp: Date.now() });
+  if ($("go-db-saved-pill")) $("go-db-saved-pill").textContent = saved ? `🗄️ Saved to IndexedDB as "${getPlayerName()}"!` : "⚠️ Local IndexedDB unavailable in this browser mode.";
+  $("modal-gameover").classList.remove("hidden"); loadHighScore();
+}
+
+function updateHUD() {
+  $("lbl-time").innerText = gameMode === "demo" ? "DEMO ∞" : `${timeLeft}s`;
+  $("lbl-earnings").innerText = `$${earnings.toFixed(2)}`; $("lbl-score").innerText = score; $("lbl-served").innerText = servedCount;
+  const sb = $("streak-badge");
+  if (streak >= 3) { sb.className = "bg-amber-950/95 border border-amber-400 px-2.5 py-1 rounded-xl text-[11px] mono font-bold text-amber-200 shadow animate-pulse"; sb.innerText = `⚡ OVERCLOCKED x${streak} (${Math.min(3, 1 + Math.floor((streak - 1) / 2) * 0.5)}x • +25% Spd)`; }
+  else if (streak === 2) { sb.className = "bg-emerald-950/90 border border-emerald-500/60 px-2.5 py-1 rounded-xl text-[11px] mono font-bold text-emerald-300 shadow"; sb.innerText = `🔥 Streak 2 (1 more for ⚡ Overclock!)`; }
+  else sb.className = "hidden";
+}
+
+window.onload = initGame;
+</script>
+</body>
+</html>
